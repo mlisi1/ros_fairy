@@ -18,7 +18,8 @@ straight away. The installed command and the watchdog don't: `install.sh`
 makes a normal (not editable) install. **To try a change on the robot,
 re-run `./install.sh` and restart the watchdog**
 (`sudo systemctl restart ros-fairy-watchdog`); otherwise `doctor` reports that
-the watchdog runs different code.
+the watchdog runs different code. For commits already pushed, `./update.sh`
+on a `devel` checkout does all of it (pull, install, restart, doctor).
 
 **Continuous integration** (`.github/workflows/ci.yml`) runs the same checks
 on every push to `main` and `devel` and on every pull request: `pytest`,

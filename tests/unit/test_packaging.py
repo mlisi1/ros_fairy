@@ -53,6 +53,12 @@ def test_uninstall_script_matches_the_package():
     assert "ours fairy" in script and name == "fairy"
 
 
+def test_update_script_restarts_the_packaged_service():
+    script = (REPO / "update.sh").read_text()
+    assert _shell_default(script, "SERVICE") + ".service" == \
+        setup.SERVICE_NAME
+
+
 def test_unit_files_match_the_package():
     shipped = REPO / "systemd" / setup.SERVICE_NAME
     packaged = REPO / "fairy" / "watchdog" / setup.SERVICE_NAME

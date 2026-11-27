@@ -290,6 +290,38 @@ ros2 fairy list             # it's there
 
 The [operator guide](operator-guide.md) walks through each step.
 
+## Update
+
+```bash
+cd ros_fairy
+./update.sh                 # --check: only say whether there's an update
+```
+
+What it moves to depends on the branch checked out:
+
+| Checkout on | Updates to |
+| --- | --- |
+| `main` (as cloned) | The newest **release**: the newest tag on `main`. Commits after it aren't taken. |
+| `devel`, or another branch | The newest **commit** of that branch. |
+
+It shows the versions and the new commits and asks first (`--yes` doesn't
+ask). Then it reinstalls the package with `install.sh` (the optional tools
+aren't offered again; `doctor` lists any missing), restarts the watchdog so
+it runs the new code, and runs `ros2 fairy doctor`.
+
+- **A checkout with uncommitted changes is refused**, as is one with commits
+  the update doesn't have: nothing is changed.
+- **During a recording, it waits.** While a recording is captured (and up to
+  4 minutes after, while the capture finishes) it doesn't install or restart
+  anything; Ctrl-C stops it with nothing changed. A mission left open between
+  recordings is fine: everything captured so far is already on disk, and the
+  restarted watchdog carries on with it.
+- **Interrupted after moving the checkout?** Run it again: it sees that the
+  installed package isn't the checkout's and installs it.
+
+After an update that changes the service's environment, `doctor` says to run
+`ros2 fairy setup --refresh-env`.
+
 ## Uninstall
 
 ```bash

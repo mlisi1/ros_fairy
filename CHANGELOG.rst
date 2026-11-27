@@ -19,6 +19,11 @@ Unreleased
   through ``sudo``. ``list`` marks pruned missions and filters them
   (``--pruned``, ``--not-pruned``); ``verify`` accepts them; ``export`` and
   ``repair`` refuse them.
+* ``./update.sh`` updates a checkout and its install: a checkout on
+  ``main`` moves to the newest release tag, one on another branch (e.g.
+  ``devel``) to its newest commit. It shows what changes and asks, refuses
+  uncommitted changes, reinstalls, restarts the watchdog and runs
+  ``doctor``; while a recording is being captured, it waits.
 * ``list --reverse`` shows the oldest missions instead of the latest, the
   oldest at the bottom, right above the prompt (with ``--all``, no
   scrolling up to find them).

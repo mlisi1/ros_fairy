@@ -98,7 +98,9 @@ ros2 fairy doctor        # checks that the robot is ready to capture
 ```
 
 `setup` asks for your password only when it writes `/etc/ros-fairy` and
-installs the service. It also builds in a colcon workspace; see
+installs the service. To update later, `./update.sh` in the same folder: on
+`main` it moves to the newest release, then reinstalls and restarts the
+service (never in the middle of a recording). It also builds in a colcon workspace; see
 [Getting started](https://mlisi1.github.io/ros_fairy/getting-started/) for that,
 for robots whose ROS runs in Docker, and for `./uninstall.sh` (which keeps your
 saved missions).
