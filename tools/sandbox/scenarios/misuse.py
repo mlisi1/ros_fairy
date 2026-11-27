@@ -156,6 +156,9 @@ fairy("ana", "export 1 -o ~/x.zip --format tar", 1,
 fairy("ana", "export 1 -o ~/x.tar --compress", 1, "would be tar.zst")
 fairy("ana", "export 1 --exclude m-x", 1, "--exclude only applies")
 fairy("ana", "export --all --today", 1, "can't be used together")
+fairy("ana", "export --today --yesterday", 1, "can't be used together")
+fairy("ana", "export 1 2 --yesterday", 1, "not both")
+fairy("ana", "export 1 1 -o ~/two.zip", 1, "must be a directory")
 fairy("ana", "export 1 -o ~/named.tar.gz", 0, "Exported")
 wrong("ana", "python3 -c \"import tarfile; "
       "tarfile.open('named.tar.gz', 'r:gz').getnames(); print('gzip ok')\"",

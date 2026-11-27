@@ -3,7 +3,7 @@ import io
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -1663,6 +1663,97 @@ def test_export_batch_warns_on_low_disk_space(fairy_dirs, tmp_path):
     assert not list(share.glob("*.zip"))  # nothing was written
 
 
+def _mission_id(crate) -> str:
+    return json.loads(
+        (crate / "mission_record.json").read_text())["identity"]["mission_id"]
+
+
+def test_export_several_missions_in_the_order_given(fairy_dirs, tmp_path,
+                                                    capsys):
+    crate1 = _make_archive(fairy_dirs, created_at="2026-06-10T09:00:00+00:00")
+    crate2 = _make_archive(fairy_dirs, created_at="2026-06-11T09:00:00+00:00")
+    _make_archive(fairy_dirs, created_at="2026-06-12T09:00:00+00:00")
+    share = tmp_path / "share"  # doesn't exist yet: made as a folder
+    # By ID, by path, and the first one again (exported once).
+    args = _batch_args(share, mission=[_mission_id(crate2), str(crate1),
+                                       _mission_id(crate2)])
+    with mock.patch.object(export.Confirm, "ask",
+                           side_effect=AssertionError("asked")):
+        assert export.run(args, console=_console()) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["exported"] == 2 and data["failed"] == 0
+    assert [r["mission_id"] for r in data["results"]] == \
+        [_mission_id(crate2), _mission_id(crate1)]
+    assert sorted(p.name for p in share.glob("*.zip")) == \
+        sorted([f"{crate1.name}.zip", f"{crate2.name}.zip"])
+
+
+def test_export_several_missions_names_none_unknown(fairy_dirs, tmp_path,
+                                                    capsys):
+    crate = _make_archive(fairy_dirs)
+    share = tmp_path / "share"
+    args = _batch_args(share, mission=[str(crate), "does-not-exist"])
+    assert export.run(args, console=_console()) == 1
+    assert "Nothing was exported" in json.loads(capsys.readouterr().out)[
+        "error"]
+    assert not share.exists()
+
+
+def test_export_several_missions_need_a_folder(fairy_dirs, tmp_path, capsys):
+    crate1 = _make_archive(fairy_dirs, created_at="2026-06-10T09:00:00+00:00")
+    crate2 = _make_archive(fairy_dirs, created_at="2026-06-11T09:00:00+00:00")
+    out = tmp_path / "both.zip"
+    args = _batch_args(out, mission=[str(crate1), str(crate2)])
+    assert export.run(args, console=_console()) == 1
+    assert "must be a directory" in json.loads(capsys.readouterr().out)[
+        "error"]
+    assert not out.exists()
+
+
+def test_export_yesterday_filters_by_date(fairy_dirs, tmp_path, capsys,
+                                          monkeypatch):
+    monkeypatch.setenv("TZ", "UTC")
+    import time
+    time.tzset()
+    try:
+        now = datetime.now(timezone.utc)
+        _make_archive(fairy_dirs, created_at=now.isoformat())
+        _make_archive(fairy_dirs,
+                      created_at=(now - timedelta(days=2)).isoformat())
+        yesterday = _make_archive(
+            fairy_dirs, created_at=(now - timedelta(days=1)).isoformat())
+        assert export.run(_batch_args(tmp_path / "share", yesterday=True),
+                          console=_console()) == 0
+        data = json.loads(capsys.readouterr().out)
+        assert [r["mission_id"] for r in data["results"]] == \
+            [_mission_id(yesterday)]
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+@pytest.mark.parametrize("flags, says", [
+    (dict(today=True, yesterday=True), "--today and --yesterday can't"),
+    (dict(all=True, yesterday=True), "--all and --yesterday can't"),
+    (dict(yesterday=True, mission=["1"]), "or --yesterday — not both"),
+    (dict(mission=["1", "2"], exclude=["m-x"]), "--exclude only applies"),
+])
+def test_export_refuses_mixed_selections(fairy_dirs, tmp_path, flags, says):
+    console = _console()
+    args = _batch_args(tmp_path, json=False, **flags)
+    assert export.run(args, console=console) == 1
+    assert says in " ".join(console.file.getvalue().split())
+
+
+def test_export_mission_takes_several_on_the_command_line():
+    import argparse
+    parser = argparse.ArgumentParser()
+    export.ExportVerb().add_arguments(parser, "ros2 fairy")
+    assert parser.parse_args([]).mission == []
+    assert parser.parse_args(["3", "m-a"]).mission == ["3", "m-a"]
+    assert parser.parse_args(["--yesterday"]).yesterday is True
+
+
 # --- doctor ------------------------------------------------------------------
 
 def test_doctor_check_clock(monkeypatch):
@@ -2357,8 +2448,8 @@ def test_export_exclude_needs_all_or_today(fairy_dirs):
     args = SimpleNamespace(mission="1", output=None, format=None,
                            exclude=["m-x"], force=False, json=False)
     assert export.run(args, console=console) == 1
-    assert "--exclude only applies with --all or --today" in \
-        console.file.getvalue()
+    assert "--exclude only applies with --all, --today or --yesterday" in \
+        " ".join(console.file.getvalue().split())
 
 
 @pytest.mark.parametrize("since, until, says", [

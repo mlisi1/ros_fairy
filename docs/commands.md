@@ -542,22 +542,24 @@ checked.
 ## export
 
 ```
-ros2 fairy export [MISSION | --all | --today] [--exclude ID]... [-o PATH]
+ros2 fairy export [MISSION... | --all | --today | --yesterday]
+                  [--exclude ID]... [-o PATH]
                   [--format {zip,tar,tar.gz,tar.zst}] [--compress] [--force]
                   [--yes] [--json] [--debug]
 ```
 
 | Option | |
 | --- | --- |
-| `MISSION` | Defaults to the newest. |
+| `MISSION...` | One or more missions, exported in the order given (one named twice is exported once). If one can't be found, nothing is exported. Default: the newest. |
 | `--all` | Every mission not yet exported successfully. |
 | `--today` | Every mission recorded today. |
-| `--exclude`, `-e ID` | Skip this mission (repeatable; only with `--all`/`--today`). |
-| `--output`, `-o` | A file name (one mission) or a directory. Default: the current directory. |
+| `--yesterday` | Every mission recorded yesterday (local time). |
+| `--exclude`, `-e ID` | Skip this mission (repeatable; only with `--all`/`--today`/`--yesterday`). |
+| `--output`, `-o` | A file name (one mission) or a directory. It must be a directory when exporting more than one mission. Default: the current directory. |
 | `--format` | `zip`, `tar`, or a compressed tar: `tar.gz` or `tar.zst`. Default: what the `-o` file name ends in, else `zip`. A file name that says another format than the bundle would have (`-o m.zip --format tar`) is refused. |
 | `--compress`, `-z` | Compress the bundle (see below). |
 | `--force` | Overwrite existing files. |
-| `--yes`, `-y` | Don't ask before batch exports. Implied by `--json`. |
+| `--yes`, `-y` | Don't ask before `--all`/`--today`/`--yesterday` exports. Missions named one by one aren't asked about, unless the disk looks too small. Implied by `--json`. |
 
 Each bundle holds the mission folder under one top-level folder, next to a
 `sha256sum`-compatible `<bundle>.sha256`. It is uncompressed unless asked:

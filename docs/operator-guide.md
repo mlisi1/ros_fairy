@@ -203,6 +203,8 @@ ros2 fairy list --search "sonar pier"  # goal or notes mention both words
 ros2 fairy list --not-exported        # not sent anywhere yet
 ros2 fairy export 1                   # newest mission → ./<name>.zip + .sha256
 ros2 fairy export --today -o /media/usb/
+ros2 fairy export 3 2 1 -o /media/usb/  # the last three missions
+ros2 fairy export --yesterday -o /media/usb/
 ros2 fairy export 1 --compress        # smaller: deflated .zip
 ros2 fairy verify 1                   # is it intact?
 ros2 fairy diff                       # what changed between the last two missions?

@@ -2,6 +2,16 @@
 Changelog for package fairy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Unreleased
+----------
+* ``export`` takes several missions at once (``export 3 2 1 -o
+  /media/usb/``), in the order given; if one can't be found, nothing is
+  exported.
+* ``export --yesterday`` exports every mission recorded yesterday, like
+  ``--today``.
+* A batch ``export`` refuses an ``-o`` that names a bundle file
+  (``-o all.zip``) instead of making a folder with that name.
+
 0.1.0 (2026-10-20)
 ------------------
 First public release (0.1.0), for ROS 2 Jazzy on Ubuntu 24.04. It is

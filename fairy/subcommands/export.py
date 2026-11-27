@@ -17,7 +17,7 @@ import shutil
 import tarfile
 import zipfile
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from rich.console import Console
@@ -296,12 +296,16 @@ def _print_result(result: dict, console: Console) -> None:
 
 
 def _run_batch(args, console: Console, candidates: list[dict], what: str,
-               fmt: str, compression: str) -> int:
-    """Shared body of --all/--today: confirm, check disk space, export each."""
+               fmt: str, compression: str, named: bool = False) -> int:
+    """Shared body of the batch exports: check disk space, confirm, export
+    each. Missions the operator named one by one keep their order and
+    aren't confirmed (only a disk-space shortfall is); the --all, --today
+    and --yesterday selections go oldest first, after a confirmation."""
     yes = getattr(args, "yes", False) or getattr(args, "json", False)
-    exclude = set(getattr(args, "exclude", None) or [])
-    candidates = [r for r in candidates if r["mission_id"] not in exclude]
-    candidates.sort(key=lambda r: r["created_at"])
+    if not named:
+        exclude = set(getattr(args, "exclude", None) or [])
+        candidates = [r for r in candidates if r["mission_id"] not in exclude]
+        candidates.sort(key=lambda r: r["created_at"])
 
     as_json = getattr(args, "json", False)
     if not candidates:
@@ -313,9 +317,11 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
 
     output_arg = getattr(args, "output", None)
     out_dir = Path(output_arg).expanduser() if output_arg else Path.cwd()
-    if out_dir.exists() and not out_dir.is_dir():
-        message = (f"{out_dir} is not a directory — --output must be a "
-                   f"directory when exporting {what}.")
+    if (out_dir.exists() and not out_dir.is_dir()) or \
+            named_format(output_arg):
+        # A bundle file name would otherwise become a folder called x.zip.
+        message = (f"{output_arg} is a file name — --output must be a "
+                   "directory when exporting more than one mission.")
         if as_json:
             return json_error(message)
         console.print(f"[red]{message}[/red]")
@@ -326,7 +332,8 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
 
     total_bytes = sum(r["size_bytes"] for r in candidates)
     if not as_json:
-        console.print(f"{len(candidates)} mission(s) to export {what}, "
+        console.print(f"{len(candidates)} mission(s) to export"
+                      f"{' ' + what if what else ''}, "
                       f"~{human_size(total_bytes)} total.")
 
     free = shutil.disk_usage(out_dir).free
@@ -338,11 +345,13 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
         if not proceed:
             return 0
 
-    proceed = confirm(
-        f"This will export {len(candidates)} mission(s) and could take a "
-        "while. Continue?", default=True, console=console, assume_yes=yes)
-    if not proceed:
-        return 0
+    if not named:
+        proceed = confirm(
+            f"This will export {len(candidates)} mission(s) and could take a "
+            "while. Continue?", default=True, console=console,
+            assume_yes=yes)
+        if not proceed:
+            return 0
 
     force = getattr(args, "force", False)
     results = []
@@ -368,6 +377,29 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
     return 0 if ok_count == len(results) else 1
 
 
+def _named_candidates(identifiers: list[str]) -> list[dict]:
+    """Batch rows for the missions named on the command line, in the order
+    given, each once. Raises LocateError on the first one that can't be
+    found, before anything is exported."""
+    rows: list[dict] = []
+    seen: set[Path] = set()
+    for identifier in identifiers:
+        crate = locate.resolve_archive(identifier)
+        key = crate.resolve()
+        if key in seen:
+            continue
+        seen.add(key)
+        record = locate.load_record(crate)
+        rows.append({
+            "mission_id": record.identity.mission_id,
+            "archive_path": str(crate),
+            "created_at": record.identity.created_at,
+            "size_bytes": sum(f.stat().st_size for f, _ in
+                              _bundle_files(crate)),
+        })
+    return rows
+
+
 def run(args, console: Console | None = None) -> int:
     _configure_logging(getattr(args, "debug", False))
     as_json = getattr(args, "json", False)
@@ -383,16 +415,23 @@ def run(args, console: Console | None = None) -> int:
 
     all_mode = getattr(args, "all", False)
     today_mode = getattr(args, "today", False)
-    mission_arg = getattr(args, "mission", None)
+    yesterday_mode = getattr(args, "yesterday", False)
+    missions = getattr(args, "mission", None) or []
+    if isinstance(missions, str):
+        missions = [missions]
+    selection = all_mode or today_mode or yesterday_mode
+    several = len(missions) > 1
 
-    if all_mode and today_mode:
-        return fail("--all and --today can't be used together.")
-    if (all_mode or today_mode) and mission_arg:
-        return fail("Give a mission, or --all/--today — not both.")
+    flags = [f for f, on in (("--all", all_mode), ("--today", today_mode),
+                             ("--yesterday", yesterday_mode)) if on]
+    if len(flags) > 1:
+        return fail(f"{' and '.join(flags)} can't be used together.")
+    if selection and missions:
+        return fail(f"Give missions, or {flags[0]} — not both.")
 
     output = getattr(args, "output", None)
     asked = getattr(args, "format", None)
-    named = None if (all_mode or today_mode) else named_format(output)
+    named = None if (selection or several) else named_format(output)
     fmt, compression = choose_format(asked or named or "zip",
                                      getattr(args, "compress", False))
     # It used to write a tar called x.zip.
@@ -400,10 +439,19 @@ def run(args, console: Console | None = None) -> int:
         return fail(f"{output} is a .{named} name, but the bundle would be "
                     f"{fmt}: name it {output[:-len(_EXT[named])]}{_EXT[fmt]}"
                     f", or leave out --format/--compress.")
-    if getattr(args, "exclude", None) and not (all_mode or today_mode):
-        return fail("--exclude only applies with --all or --today.")
+    if getattr(args, "exclude", None) and not selection:
+        return fail("--exclude only applies with --all, --today or "
+                    "--yesterday.")
 
-    if all_mode or today_mode:
+    if several:
+        try:
+            candidates = _named_candidates(missions)
+        except locate.LocateError as exc:
+            return fail(f"{exc} Nothing was exported.")
+        return _run_batch(args, console, candidates, "", fmt, compression,
+                          named=True)
+
+    if selection:
         try:
             # --all: what `list --not-exported` shows.
             rows, _total = index.query(
@@ -414,15 +462,18 @@ def run(args, console: Console | None = None) -> int:
             candidates = rows
             what = "not already exported"
         else:
-            today = datetime.now().astimezone().date()
+            day = datetime.now().astimezone().date()
+            if yesterday_mode:
+                day -= timedelta(days=1)
             candidates = [r for r in rows
-                         if _local_date(r["created_at"]) == today]
-            what = "recorded today"
+                         if _local_date(r["created_at"]) == day]
+            what = "recorded yesterday" if yesterday_mode else \
+                "recorded today"
         return _run_batch(args, console, candidates, what, fmt,
                           compression)
 
     try:
-        crate = locate.resolve_archive(mission_arg or "1")
+        crate = locate.resolve_archive(missions[0] if missions else "1")
     except locate.LocateError as exc:
         return fail(str(exc))
 
@@ -447,10 +498,10 @@ class ExportVerb(VerbExtension):
 
     def add_arguments(self, parser, cli_name):
         parser.add_argument(
-            "mission", nargs="?",
-            help="mission to export: number (1 = newest), archive path, or "
-                 "mission ID. Defaults to the most recent mission. Not used "
-                 "with --all/--today.")
+            "mission", nargs="*",
+            help="missions to export: number (1 = newest), archive path, or "
+                 "mission ID; several may be given. Defaults to the most "
+                 "recent mission. Not used with --all/--today/--yesterday.")
         parser.add_argument(
             "--all", action="store_true",
             help="export every saved mission that hasn't been successfully "
@@ -459,9 +510,12 @@ class ExportVerb(VerbExtension):
             "--today", action="store_true",
             help="export every mission recorded today")
         parser.add_argument(
+            "--yesterday", action="store_true",
+            help="export every mission recorded yesterday")
+        parser.add_argument(
             "--exclude", "-e", action="append", metavar="MISSION_ID",
             help="mission ID to skip; repeatable. Only applies with "
-                 "--all/--today")
+                 "--all/--today/--yesterday")
         parser.add_argument(
             "--output", "-o",
             help="output file (single mission), or a directory to write "
@@ -485,7 +539,8 @@ class ExportVerb(VerbExtension):
             help="overwrite output files that already exist")
         parser.add_argument(
             "--yes", "-y", action="store_true",
-            help="export --all/--today without asking (implied by --json)")
+            help="export --all/--today/--yesterday without asking "
+                 "(implied by --json)")
         parser.add_argument(
             "--json", action="store_true",
             help="machine-readable output for scripts")
