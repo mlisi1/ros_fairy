@@ -165,10 +165,41 @@ def verify_tree(tree) -> list[dict]:
     # 4. Bags. When per-file checksums were recorded (>= 1.0) re-hash and
     #    compare for byte-level integrity; otherwise fall back to a structural
     #    check (metadata + the storage files metadata lists) for older archives.
+    pruned = record.provenance.bags_pruned
+    if pruned is not None:
+        when = pruned.at.astimezone().strftime("%Y-%m-%d")
+        copy = Path(pruned.bundle_path).name if pruned.bundle_path else "?"
+        if pruned.bundle_verified and not pruned.forced:
+            add(OK, f"Recordings pruned on {when} by {pruned.by}",
+                f"checked copy: {copy}")
+        else:
+            add(WARN, f"Recordings pruned on {when} by {pruned.by}, with "
+                      "--force", "; ".join(pruned.forced) or
+                f"copy not checked: {copy}")
     for bag in record.bags:
         name = Path(bag.path).name
         if not tree.is_dir(bag.path):
             add(FAIL, f"Recording {bag.path} is missing")
+            continue
+        if pruned is not None and bag.file_sha256:
+            from fairy.archive.ro_crate import is_kept_bag_file
+            left = [rel for rel in bag.file_sha256
+                    if not is_kept_bag_file(rel)
+                    and tree.is_file(f"{bag.path}/{rel}")]
+            kept = {rel: d for rel, d in bag.file_sha256.items()
+                    if is_kept_bag_file(rel)}
+            bad = [rel for rel, d in kept.items()
+                   if tree.sha256(f"{bag.path}/{rel}") != d]
+            if bad:
+                add(FAIL, f"Recording {name}: kept files are missing or "
+                          "modified", ", ".join(bad))
+            elif left:
+                add(WARN, f"Recording {name} was pruned, but some of its "
+                          "data files are still here",
+                    "the pruning was interrupted: run `ros2 fairy prune "
+                    f"{record.identity.mission_id}` to finish it")
+            else:
+                add(OK, f"Recording {name}: metadata kept, data pruned")
             continue
         if bag.file_sha256:
             missing, modified = [], []

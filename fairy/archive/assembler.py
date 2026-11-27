@@ -194,6 +194,14 @@ def _render_readme(record: MissionRecord, warnings: list[str]) -> str:
         f"- **Recordings:** {len(record.bags)}, "
         f"{length}, {total_bytes / 1e9:.1f} GB",
     ]
+    pruned = record.provenance.bags_pruned
+    if pruned is not None:
+        copy = (f"; a checked copy is in {Path(pruned.bundle_path).name}"
+                if pruned.bundle_path else "")
+        lines.append(
+            f"- **Recordings removed:** their data files were deleted from "
+            f"this archive on {pruned.at.date().isoformat()} by "
+            f"{pruned.by}{copy}. Everything else is here.")
     if record.intent.notes:
         lines += ["", f"**Notes:** {record.intent.notes}"]
     if record.hardware_devices:

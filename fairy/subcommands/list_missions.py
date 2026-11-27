@@ -103,6 +103,7 @@ def run(args, console: Console | None = None) -> int:
             quality=getattr(args, "quality", None),
             search=getattr(args, "search", None),
             exported=getattr(args, "exported", None),
+            pruned=getattr(args, "pruned", None),
             limit=None if show_all else limit)
     except index.IndexUnavailableError as exc:
         if as_json:
@@ -154,6 +155,8 @@ def run(args, console: Console | None = None) -> int:
             row["location"],
             row["operator"],
             humanize_duration(row["duration_s"]) if row["duration_s"] else "",
+            # Pruned: the size it had, but it isn't on disk any more.
+            "[dim]pruned[/dim]" if row.get("pruned_at") else
             human_size(row["size_bytes"]) if row["size_bytes"] else "",
             str(row["warning_count"]) if row["warning_count"] else "",
             _quality_cell(row.get("data_quality")),
@@ -207,6 +210,14 @@ class ListVerb(VerbExtension):
                               action="store_false",
                               help="only missions never exported (what "
                                    "`export --all` would export)")
+        pruned = parser.add_mutually_exclusive_group()
+        pruned.add_argument("--pruned", action="store_true", default=None,
+                            help="only missions whose recordings were "
+                                 "pruned (`ros2 fairy prune`)")
+        pruned.add_argument("--not-pruned", dest="pruned",
+                            action="store_false",
+                            help="only missions that still have their "
+                                 "recordings")
         parser.add_argument("--limit", type=int, default=20,
                             help="show the latest N missions (default 20)")
         parser.add_argument("--all", action="store_true",

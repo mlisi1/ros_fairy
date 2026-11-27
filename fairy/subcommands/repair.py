@@ -40,6 +40,14 @@ def _bag_dirs(target: str) -> tuple[str, list[Path]]:
         return p.name, [p]
     crate = locate.resolve_archive(target)
     record = locate.load_record(crate)
+    pruned = record.provenance.bags_pruned
+    if pruned is not None:
+        copy = f" A copy is in {pruned.bundle_path}." \
+            if pruned.bundle_path else ""
+        raise locate.LocateError(
+            f"The recordings of {record.identity.mission_id} were pruned on "
+            f"{pruned.at.astimezone():%Y-%m-%d}: there's nothing here to "
+            f"repair.{copy}")
     return crate.name, [crate / b.path for b in record.bags]
 
 

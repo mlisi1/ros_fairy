@@ -212,6 +212,16 @@ def _export_one(crate: Path, output_arg: str | None, fmt: str,
     except locate.LocateError as exc:
         return {"mission_id": None, "source": str(crate), "ok": False,
                 "error": str(exc)}
+    pruned = record.provenance.bags_pruned
+    if pruned is not None:
+        # A bundle without recordings could pass for a full copy later.
+        copy = f" A copy is in {pruned.bundle_path}." \
+            if pruned.bundle_path else ""
+        return {"mission_id": record.identity.mission_id, "source": str(crate),
+                "ok": False,
+                "error": f"{record.identity.mission_id}: its recordings were "
+                         f"pruned on {pruned.at.astimezone():%Y-%m-%d}, so "
+                         f"there's no complete mission to export.{copy}"}
 
     try:
         dest = _resolve_output(crate, output_arg, fmt)
@@ -454,8 +464,10 @@ def run(args, console: Console | None = None) -> int:
     if selection:
         try:
             # --all: what `list --not-exported` shows.
+            # Pruned missions have nothing complete left to export.
             rows, _total = index.query(
-                exported=False if all_mode else None, limit=None)
+                exported=False if all_mode else None, pruned=False,
+                limit=None)
         except index.IndexUnavailableError as exc:
             return fail(str(exc))
         if all_mode:

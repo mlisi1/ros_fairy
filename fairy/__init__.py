@@ -15,4 +15,7 @@ __version__ = "0.1.0"
 #   after saving (`ros2 fairy mission_edit`): when, by which account, and
 #   every changed field's value before and after, unless redacted
 #   (`--redact`: old values removed, the person's name recorded).
-SCHEMA_VERSION = "1.3"
+# 1.4 (2026-11-27): provenance.bags_pruned — the recordings' data files
+#   were removed from the archive (`ros2 fairy prune`) once a copy was
+#   checked: when, by whom, the bundle checked, any check overridden.
+SCHEMA_VERSION = "1.4"

@@ -9,6 +9,16 @@ Unreleased
   exported.
 * ``export --yesterday`` exports every mission recorded yesterday, like
   ``--today``.
+* ``prune`` frees disk space: it deletes the recordings' data files of
+  missions already exported, keeping everything else (each recording's
+  ``metadata.yaml`` included), once the bundle is read and checked, on
+  another disk, to hold those exact recordings. ``--force`` overrides only
+  what couldn't be checked, with a warning. The operator's name is always
+  asked and recorded, with the bundle, in the new
+  ``provenance.bags_pruned`` (record format 1.4); the files are deleted
+  through ``sudo``. ``list`` marks pruned missions and filters them
+  (``--pruned``, ``--not-pruned``); ``verify`` accepts them; ``export`` and
+  ``repair`` refuse them.
 * A batch ``export`` refuses an ``-o`` that names a bundle file
   (``-o all.zip``) instead of making a folder with that name.
 

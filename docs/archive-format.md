@@ -65,7 +65,7 @@ Files without "always" are present only when there was something to write.
 
 | Section | Contents |
 | --- | --- |
-| `schema_version` | Record format version (currently `1.3`). |
+| `schema_version` | Record format version (currently `1.4`). |
 | `identity` | `mission_id`, `created_at` (UTC), `operator_name`, `operator_contact` |
 | `intent` | `goal`, `location_name`, `environment`, `notes` |
 | `robot` | `name`, `platform`, `serial_number`, `owner_organization`, `owner_contact`. `null` if the robot wasn't set up. |
@@ -77,7 +77,7 @@ Files without "always" are present only when there was something to write.
 | `hardware_devices[]` | One entry per device found. |
 | `usb` | `usbcore`, `driver_parameters`, `devices[]` (each with `power`, `interfaces`, `serial_ports`, `udev_rules_applied`), `ports[]` |
 | `udev_rules` | `custom[]` (archived files, with `reason`, `sha256`, `archived_path`), `default[]` |
-| `provenance` | `ros_fairy_version`, `schema_version`, `harvested_at`, `assembled_at`, `hostname`, `kernel`, `arch`, `clock_synchronized`, `harvest_status`, `field_confidence`, `data_quality`, `harvested_by`, `assembled_by`, `edits[]` |
+| `provenance` | `ros_fairy_version`, `schema_version`, `harvested_at`, `assembled_at`, `hostname`, `kernel`, `arch`, `clock_synchronized`, `harvest_status`, `field_confidence`, `data_quality`, `harvested_by`, `assembled_by`, `edits[]`, `bags_pruned` |
 
 All timestamps carry a timezone. `null` consistently means *not captured / couldn't
 tell*, as distinct from an empty list, which means *captured, and there were none*.
@@ -94,6 +94,15 @@ A redaction (`mission_edit --redact`) has `redacted: true` and `by` (the name
 of the person who did it; `account` is the one behind `sudo`). Its fields have
 no `before`, and earlier entries of the same fields are blanked: their
 `before` and `after` are `null` and `redacted` is `true`.
+
+`provenance.bags_pruned` is set when [`prune`](commands.md#prune) deleted the
+recordings' data files: `at`, `account` (the one behind `sudo`), `by` (the
+person's name), `bundle_path` and `bundle_sha256` (the copy checked),
+`bundle_verified` (`false` when `--force` went ahead without reading it),
+`forced` (the checks `--force` overrode, in words), `files` (the
+crate-relative paths deleted) and `freed_bytes`. The recordings' entries in
+`bags[]` are unchanged, `file_sha256` included, so the copy can still be
+checked against them. Each recording keeps its `metadata.yaml`.
 
 Each `health_warnings[]` entry has `topic`, `sensor_id`, `kind`, `plain_text`,
 `start_offset_s` and `duration_s`. The kinds are listed in
@@ -115,6 +124,7 @@ Each `health_warnings[]` entry has `topic`, `sensor_id`, `kind`, `plain_text`,
 | 1.1 | Added `usb`, `udev_rules`, `ros_graph.parameters_not_captured`, `docker_containers[].python_packages`; `apt_ros_versions` and `docker_containers` may be `null`. |
 | 1.2 | Added `provenance.harvested_by` and `provenance.assembled_by`. |
 | 1.3 | Added `provenance.edits` (with `redacted` and `by` for redactions). An edited record is rewritten in the current version. |
+| 1.4 | Added `provenance.bags_pruned`. A pruned record is rewritten in the current version. |
 
 ## The RO-Crate
 
@@ -134,7 +144,7 @@ load it.
 | `#sensor-<id>` | `sosa:Sensor` | Each declared sensor: topic, frame, whether it was detected, and its calibration file (`subjectOf`). |
 | `https://github.com/mlisi1/ros_fairy` | `SoftwareApplication` | The ROS F.A.I.R.y build that saved the crate (version, commit). |
 | `#ros2`, `#python-runtime`, `#container-<name>` | `SoftwareApplication` | The ROS distro, the Python runtime and each container. |
-| `bags/<name>/` | `Dataset` | Each recording: size, format, time span, one `variableMeasured` per topic (message count and type), health warnings as `comment`, and its files with their `sha256`. |
+| `bags/<name>/` | `Dataset` | Each recording: size, format, time span, one `variableMeasured` per topic (message count and type), health warnings as `comment`, and its files with their `sha256`. Once [pruned](commands.md#prune), only `metadata.yaml` is listed, and a `comment` says the data files were removed and where the checked copy is. |
 | other files | `File` | Every other file in the crate, `checksums.sha256` included (without a `sha256` of its own), each listed once even when several sensors share a calibration file. |
 
 Values typed in by the operator (operator, place, the mission action) carry an

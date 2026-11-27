@@ -359,6 +359,28 @@ class RecordEdit(_Model):
     changes: dict[str, EditedValue] = Field(default_factory=dict)
 
 
+class BagsPruned(_Model):
+    """The recordings' data files were removed from the archive (1.4).
+
+    Everything else stays, each recording's metadata.yaml included, and so
+    do the recordings' checksums (``bags[].file_sha256``): a copy can still
+    be checked against them."""
+    at: AwareDatetime
+    # The account that ran it (behind sudo), and the person's name.
+    account: str = ""
+    by: str
+    # The bundle the recordings were checked in, as it was then.
+    bundle_path: str | None = None
+    bundle_sha256: str | None = None
+    # False when --force went ahead without reading the bundle.
+    bundle_verified: bool = True
+    # The checks --force overrode, in plain words; empty when none.
+    forced: list[str] = Field(default_factory=list)
+    # Crate-relative paths of the files removed, and their total size.
+    files: list[str] = Field(default_factory=list)
+    freed_bytes: int = 0
+
+
 class Provenance(_Model):
     ros_fairy_version: str
     schema_version: str = SCHEMA_VERSION
@@ -383,6 +405,8 @@ class Provenance(_Model):
     assembled_by: SoftwareBuild | None = None
     # Changes made to the briefing after saving, oldest first (1.3).
     edits: list[RecordEdit] = Field(default_factory=list)
+    # Set once the recordings' data files were removed (1.4).
+    bags_pruned: BagsPruned | None = None
 
 
 class MissionRecord(_Model):

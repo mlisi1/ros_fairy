@@ -257,6 +257,7 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
         graph.append(entity)
 
     bag_file_entities: list[dict] = []
+    pruned = record.provenance.bags_pruned
     for i, bag in enumerate(record.bags, start=1):
         bag_dir_id = _local_id(bag.path.rstrip("/"))
         entity = {
@@ -278,6 +279,13 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
             entity["temporalCoverage"] = (f"{bag.start_time.isoformat()}/"
                                           f"{bag.end_time.isoformat()}")
         comments = [w.plain_text for w in bag.health_warnings]
+        if pruned is not None:
+            copy = (f" A checked copy is in {Path(pruned.bundle_path).name}"
+                    if pruned.bundle_path else "")
+            comments.append(
+                f"The recording's data files were removed from this crate "
+                f"on {pruned.at.date().isoformat()}.{copy} The checksums "
+                "are kept in mission_record.json (bags[].file_sha256).")
         if len(comments) == 1:
             entity["comment"] = comments[0]
         elif comments:
@@ -287,6 +295,8 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
         # bag bytes verifiable by any RO-Crate tool, not just `ros2 fairy verify`.
         parts = []
         for rel, digest in sorted(bag.file_sha256.items()):
+            if pruned is not None and not is_kept_bag_file(rel):
+                continue  # removed: a File entity must exist in the crate
             file_id = f"{bag_dir_id}/{_local_id(rel)}"
             bag_file_entities.append({
                 "@id": file_id,
@@ -313,6 +323,12 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
         ],
         "@graph": graph,
     }
+
+
+def is_kept_bag_file(rel: str) -> bool:
+    """Whether a recording's file stays when its data is pruned: only its
+    metadata.yaml (small, and it says what was recorded)."""
+    return rel == "metadata.yaml"
 
 
 def write(record: MissionRecord, crate_root: Path,

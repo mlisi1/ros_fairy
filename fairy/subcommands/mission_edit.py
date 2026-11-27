@@ -179,6 +179,16 @@ def run(args, console: Console | None = None) -> int:
     elif {"operator_name", "location_name"} & set(changes):
         console.print(f"[dim]The folder keeps its name ({crate.name}), so "
                       "paths to it still work.[/dim]")
+    pruned = record.provenance.bags_pruned
+    if pruned is not None:
+        # Its bundle holds the only full copy: keep the record pointing to
+        # it, and say what it still holds; it can't be exported again.
+        still = ("the redacted values" if redact else "the old briefing")
+        console.print(f"[yellow]The bundle holding this mission's "
+                      f"recordings ({pruned.bundle_path}) still has {still}"
+                      ". The recordings were pruned here, so it can't be "
+                      "exported again: keep that bundle.[/yellow]")
+        return 0
     exported = index.forget_export(record.identity.mission_id)
     if exported:
         when = exported["exported_at"]

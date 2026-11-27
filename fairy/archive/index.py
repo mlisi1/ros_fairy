@@ -17,7 +17,7 @@ from typing import Any
 from fairy.manifest.schema import MissionRecord, read_record
 from fairy.utils import paths, topic_health
 
-DB_VERSION = "4"
+DB_VERSION = "5"
 
 
 class IndexUnavailableError(Exception):
@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS missions (
     ros_fairy_version  TEXT,
     schema_version    TEXT NOT NULL,
     data_quality      TEXT,
-    notes             TEXT
+    notes             TEXT,
+    pruned_at         TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_missions_created
     ON missions(created_at DESC);
@@ -79,6 +80,7 @@ _COLUMNS = (
     "mission_id", "created_at", "operator", "location", "goal", "archive_path",
     "duration_s", "size_bytes", "bag_count", "warning_count", "robot_name",
     "ros_fairy_version", "schema_version", "data_quality", "notes",
+    "pruned_at",
 )
 _INSERT = (f"INSERT OR REPLACE INTO missions ({', '.join(_COLUMNS)}) VALUES "
            f"({', '.join('?' for _ in _COLUMNS)})")
@@ -104,6 +106,9 @@ def _connect() -> sqlite3.Connection:
     if "notes" not in existing:
         con.execute("ALTER TABLE missions ADD COLUMN notes TEXT")
         _backfill_notes(con)
+    if "pruned_at" not in existing:
+        # Version 5. Nothing was pruned before the column existed.
+        con.execute("ALTER TABLE missions ADD COLUMN pruned_at TEXT")
     con.execute("INSERT OR REPLACE INTO meta VALUES ('db_version', ?)",
                 (DB_VERSION,))
     return con
@@ -166,6 +171,8 @@ def _row_from_record(record: MissionRecord, archive_path: Path) -> tuple:
         record.schema_version,
         record.provenance.data_quality,
         record.intent.notes,
+        (record.provenance.bags_pruned.at.astimezone(timezone.utc)
+         .isoformat() if record.provenance.bags_pruned else None),
     )
 
 
@@ -346,13 +353,15 @@ def search_terms(text: str) -> list[str]:
 def query(operator: str | None = None, location: str | None = None,
           since: str | None = None, until: str | None = None,
           quality: str | None = None, search: str | None = None,
-          exported: bool | None = None,
+          exported: bool | None = None, pruned: bool | None = None,
           limit: int | None = 20) -> tuple[list[dict[str, Any]], int]:
     """Filtered mission rows, newest first. Returns (rows, total_matching).
 
     ``search`` keeps the missions whose goal or notes contain every one of
     its words (see :func:`search_terms`). ``exported`` keeps only the
-    missions with (True) or without (False) a recorded export. Each row's
+    missions with (True) or without (False) a recorded export, and
+    ``pruned`` those whose recordings were (True) or weren't (False)
+    pruned. Each row's
     ``export`` is that record (exported_at, bundle_path, format, sha256), or
     None. ``limit=None`` returns every matching row.
     """
@@ -396,6 +405,15 @@ def query(operator: str | None = None, location: str | None = None,
             for term in terms:
                 where.append(f"instr(fairy_fold({text}), ?) > 0")
                 params.append(term)
+        if pruned is not None:
+            columns = {row[1] for row in
+                       con.execute("PRAGMA table_info(missions)")}
+            # A read-only account may see a pre-5 index: nothing pruned.
+            if "pruned_at" in columns:
+                where.append("pruned_at IS NOT NULL" if pruned
+                             else "pruned_at IS NULL")
+            elif pruned:
+                where.append("0")
         # A read-only account may see an index older than the exports
         # table: then nothing has been exported.
         has_exports = con.execute(

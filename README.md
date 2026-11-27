@@ -121,6 +121,7 @@ saved missions).
 | `export` | Package missions as `.zip`, `.tar`, `.tar.gz` or `.tar.zst` |
 | `mission_edit` | Fix a saved mission's briefing, keeping the change in its history |
 | `mission_delete` | Delete saved missions, after typing a confirmation |
+| `prune` | Free disk space: delete the recordings of exported missions, once their copy is checked |
 | `repair` | Make recordings with a bad clock playable |
 | `reindex` | Rebuild the mission list from the archive |
 | `add_operator` | Let more accounts record missions |

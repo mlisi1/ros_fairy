@@ -32,6 +32,7 @@ Every verb is `ros2 fairy <verb>`. `ros2 fairy` on its own lists them.
 | [`drop`](#drop) | Take one recording out of the open mission (the opposite of `adopt`) |
 | [`mission_edit`](#mission_edit) | Change a saved mission's briefing |
 | [`mission_delete`](#mission_delete) | Permanently delete saved missions |
+| [`prune`](#prune) | Free disk space: delete the recordings of exported missions, keep the rest |
 | [`list`](#list) | List the missions saved on this robot |
 | [`diff`](#diff) | Compare two missions and show what changed |
 | [`verify`](#verify) | Check that a saved archive is complete and unmodified |
@@ -437,13 +438,71 @@ A mission saved by another account can be deleted with `sudo` after asking.
 That question comes before anything is deleted, so declining leaves the
 mission whole. There is no `--yes`.
 
+## prune
+
+```
+ros2 fairy prune (MISSION... | --older-than DAYS) [--bundle PATH]...
+                 [--force] [--dry-run] [--by NAME] [--yes] [--json] [--debug]
+```
+
+Deletes the recordings' data files (`.mcap`, `.db3`, `.zstd`…) of missions
+that were exported, once their copy is checked. Everything else stays:
+the mission record, README, RO-Crate, harvest, calibrations, and each
+recording's `metadata.yaml`. Every command that doesn't need the recordings
+themselves keeps working.
+
+| Option | |
+| --- | --- |
+| `MISSION...` | One or more missions: number, ID or archive folder. |
+| `--older-than DAYS` | Every mission saved at least DAYS days ago. |
+| `--bundle`, `-b PATH` | Where the exported copies are: a bundle file, or a folder of bundles named as `export` names them (repeatable). Default: where the export record says the bundle was written. |
+| `--force` | Go ahead when the copy can't be read (the export record is trusted instead) or is on the same disk as the archive. Each mission forced is warned about, and the overridden checks are recorded in it. |
+| `--dry-run`, `-n` | Show what would be pruned; change nothing. |
+| `--by NAME` | Your full name, recorded in each mission. Asked when not given; required without a terminal and with `--json`. |
+| `--yes`, `-y` | Don't ask before deleting. Implied by `--json`. |
+
+A mission's recordings are deleted only when a copy of them is checked now,
+on another disk:
+
+- **The copy is read and checked.** The bundle's `.sha256` file, then
+  everything [`verify`](#verify) checks inside it.
+- **It's this mission, with the same recordings.** Every recording file
+  listed in the archive's record is in the bundle with the same sha256.
+  A bundle exported before a `mission_edit` still counts: edits don't touch
+  recordings.
+- **It's on another disk.** A copy next to the archive saves no space, and
+  one disk failure would lose both.
+
+`--force` overrides only what couldn't be checked: no readable bundle, or a
+bundle on the same disk. It never overrides what was checked and found
+wrong: a damaged bundle, another mission's, different recordings. Nor a
+mission never exported, an archive changed by hand, or recordings saved
+before 1.0 without checksums.
+
+One progress display follows the whole run: the copies being checked (each
+bundle is read in full, so this takes about as long as `verify` on it), then
+the space being freed. It then lists the missions with the copy each was
+checked against, says what is
+skipped and why, asks your name and then to confirm (default no). The files
+are deleted through `sudo`, so the system's auth log keeps the command
+next to your account; an operator without `sudo` rights can't prune. The
+mission record is written first (`provenance.bags_pruned`: when, who, the
+bundle and its sha256, any check forced), then the files go. If it stops in
+between, `verify` says so and pruning the mission again finishes the job.
+
+A pruned mission shows **pruned** under **Size** in [`list`](#list); `verify`
+passes, noting when, by whom, and against which copy. `export` and `repair`
+refuse it: there's no complete mission left to export, and a bundle without
+recordings could later pass for a full copy. The bundle it was checked
+against is now the only copy of the recordings: keep it.
+
 ## list
 
 ```
 ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
                 [--until YYYY-MM-DD] [--quality {ok,degraded,poor}]
                 [--search WORDS] [--exported | --not-exported]
-                [--limit N | --all] [--path] [--json] [--debug]
+                [--pruned | --not-pruned] [--limit N | --all] [--path] [--json] [--debug]
 ```
 
 ![ros2 fairy list showing five saved missions by Ana, Cleo and Ben, newest last](assets/screenshots/list.png)
@@ -455,6 +514,7 @@ ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
 | `--quality` | Only missions with this verdict. |
 | `--search WORDS` | Only missions whose goal or notes contain every word, in any order. Case and accents are ignored (`citta` finds "Città"); quote a phrase to keep it together: `--search '"north pier" sonar'`. |
 | `--exported`, `--not-exported` | Only missions exported at least once, or never (what `export --all` would export). |
+| `--pruned`, `--not-pruned` | Only missions whose recordings were [pruned](#prune), or those that still have them. |
 | `--limit N` | Show the latest N (default 20; at least 1). |
 | `--all` | Show every mission. |
 | `--path` | Add the archive folder column. |
@@ -579,7 +639,8 @@ deflated zip of a big mission takes minutes where a `.tar.zst` takes seconds.
 To open a `.tar.zst`: `tar --zstd -xf <file>` (needs the `zstd` package).
 
 The bundle is written to a `.part` file and renamed when complete. Missions
-that fail `verify` are exported with a warning. The archive is never modified.
+that fail `verify` are exported with a warning. [Pruned](#prune) missions
+are refused, and left out of `--all`, `--today` and `--yesterday`. The archive is never modified.
 Exit 1 if any export failed. The recipient can check the bundle as it is, with
 [`verify`](#verify).
 

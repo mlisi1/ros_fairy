@@ -318,6 +318,22 @@ Deletes for good. It only accepts an exact mission ID (never a number, so a typo
 can't delete the wrong one), or `--today`/`--all`. It asks you to confirm, then
 prompts you to type a confirmation phrase, shown on screen.
 
+### The disk is filling up: `prune`
+
+```bash
+ros2 fairy export --all -o /media/usb/                     # first, a copy
+ros2 fairy prune --older-than 30 --bundle /media/usb/ --dry-run
+ros2 fairy prune --older-than 30 --bundle /media/usb/
+```
+
+Deletes the recordings of missions already exported, keeping everything
+else about them. It does so only after reading the bundle on the USB stick
+(or wherever `--bundle` points) and checking it holds those exact
+recordings, on another disk. It asks your name, which is recorded in each
+mission, and your `sudo` password. Missions it can't check are skipped,
+with the reason; `--force` goes ahead for some of them, with a warning.
+Keep the bundles: they are now the only copy of the recordings.
+
 ### The mission list looks wrong: `reindex`
 
 ```bash

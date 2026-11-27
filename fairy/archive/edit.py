@@ -152,8 +152,13 @@ def _saved_warnings(readme: str, record: MissionRecord) -> list[str]:
 def _patch_crate(current: dict, before: dict, after: dict) -> dict:
     """``current`` with every value that differs between ``before`` and
     ``after`` (two builds from the old and the new record) set as in
-    ``after``; everything else, extra files and license included, kept."""
+    ``after``; everything else, extra files and license included, kept.
+    An entity built before but not after (a pruned recording's files) is
+    removed."""
     old = {e["@id"]: e for e in before["@graph"]}
+    gone = set(old) - {e["@id"] for e in after["@graph"]}
+    current["@graph"] = [e for e in current["@graph"]
+                         if e.get("@id") not in gone]
     graph = {e["@id"]: e for e in current["@graph"]}
     for entity in after["@graph"]:
         was = old.get(entity["@id"], {})
