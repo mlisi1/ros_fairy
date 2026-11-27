@@ -68,6 +68,7 @@ def run(args, console: Console | None = None) -> int:
     console = console or Console()
     as_json = getattr(args, "json", False)
     show_all = getattr(args, "all", False)
+    reverse = getattr(args, "reverse", False)
     limit = getattr(args, "limit", None)
     if limit is None:
         limit = 20
@@ -104,7 +105,8 @@ def run(args, console: Console | None = None) -> int:
             search=getattr(args, "search", None),
             exported=getattr(args, "exported", None),
             pruned=getattr(args, "pruned", None),
-            limit=None if show_all else limit)
+            limit=None if show_all else limit,
+            oldest_first=reverse)
     except index.IndexUnavailableError as exc:
         if as_json:
             return json_error(str(exc))
@@ -120,8 +122,9 @@ def run(args, console: Console | None = None) -> int:
         console.print("No missions found.")
         return 0
 
-    # The query picks the newest missions; print them oldest first so the
-    # latest lands at the bottom, right above the prompt.
+    # The query picks the newest missions (--reverse: the oldest), closest
+    # first; print them the other way round, so the one picked first lands
+    # at the bottom, right above the prompt: the newest, or the oldest.
     rows = rows[::-1]
 
     show_path = getattr(args, "path", False)
@@ -173,7 +176,8 @@ def run(args, console: Console | None = None) -> int:
         table.add_row(*cells, end_section=end_section)
     console.print(table)
     if total > len(rows):
-        console.print(f"Showing the latest {len(rows)} of {total} missions "
+        which = "oldest" if reverse else "latest"
+        console.print(f"Showing the {which} {len(rows)} of {total} missions "
                       "(--all to show every one)")
     broken = assembler.find_incomplete_crates()
     if broken:
@@ -222,6 +226,11 @@ class ListVerb(VerbExtension):
                             help="show the latest N missions (default 20)")
         parser.add_argument("--all", action="store_true",
                             help="show every mission (overrides --limit)")
+        parser.add_argument(
+            "--reverse", "-r", action="store_true",
+            help="the oldest missions instead of the latest, printed newest "
+                 "first so the oldest is last, above the prompt (with --json: "
+                 "oldest first)")
         parser.add_argument("--path", action="store_true",
                             help="also show archive directory paths")
         parser.add_argument("--json", action="store_true",

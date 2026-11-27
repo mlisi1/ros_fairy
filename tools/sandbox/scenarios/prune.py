@@ -56,6 +56,15 @@ missions = json.loads(sh("ana", "ros2 fairy list --json", quiet=True)
                       .stdout)["missions"]
 never, kept = missions[0]["mission_id"], missions[1]["mission_id"]
 
+step("list --reverse: the oldest first, and last on screen")
+oldest = json.loads(sh("ana", "ros2 fairy list --reverse --limit 1 --json",
+                       quiet=True).stdout)["missions"]
+picked = [m["mission_id"] for m in oldest]
+expect(picked == [kept], f"--reverse --limit 1 picks the older mission "
+       f"(got {picked})")
+screen = sh("ana", "ros2 fairy list --reverse --all", quiet=True).stdout
+expect(screen.index(never) < screen.index(kept), "the oldest is printed last")
+
 step("a copy on the archive's own disk isn't enough")
 sh("ana", f"ros2 fairy export {kept} -o {SAME_DISK}/", quiet=True)
 code, data = prune(f"{kept} --by 'Ana Rossi'")

@@ -502,7 +502,7 @@ against is now the only copy of the recordings: keep it.
 ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
                 [--until YYYY-MM-DD] [--quality {ok,degraded,poor}]
                 [--search WORDS] [--exported | --not-exported]
-                [--pruned | --not-pruned] [--limit N | --all] [--path] [--json] [--debug]
+                [--pruned | --not-pruned] [--limit N | --all] [--reverse] [--path] [--json] [--debug]
 ```
 
 ![ros2 fairy list showing five saved missions by Ana, Cleo and Ben, newest last](assets/screenshots/list.png)
@@ -517,11 +517,12 @@ ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
 | `--pruned`, `--not-pruned` | Only missions whose recordings were [pruned](#prune), or those that still have them. |
 | `--limit N` | Show the latest N (default 20; at least 1). |
 | `--all` | Show every mission. |
+| `--reverse`, `-r` | The oldest missions instead of the latest, printed newest first, so the oldest is last, right above the prompt. With `--json`, oldest first. |
 | `--path` | Add the archive folder column. |
 
 Columns: date, mission ID, goal, location, operator, duration, size, warnings,
 data quality, and a ✓ under **Exp** once the mission has been exported. The
-newest mission is last. Filters combine: every one must match. `--json` prints
+newest mission is last (with `--reverse`, the oldest). Filters combine: every one must match. `--json` prints
 `{"missions": [...], "total": N, "shown": M}`; each mission carries the index
 columns, `notes` included, and `export`: `null`, or the last export's
 `exported_at`, `bundle_path`, `format` and `sha256`.

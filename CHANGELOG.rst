@@ -19,6 +19,9 @@ Unreleased
   through ``sudo``. ``list`` marks pruned missions and filters them
   (``--pruned``, ``--not-pruned``); ``verify`` accepts them; ``export`` and
   ``repair`` refuse them.
+* ``list --reverse`` shows the oldest missions instead of the latest, the
+  oldest at the bottom, right above the prompt (with ``--all``, no
+  scrolling up to find them).
 * A batch ``export`` refuses an ``-o`` that names a bundle file
   (``-o all.zip``) instead of making a folder with that name.
 

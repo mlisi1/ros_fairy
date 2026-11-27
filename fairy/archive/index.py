@@ -354,8 +354,10 @@ def query(operator: str | None = None, location: str | None = None,
           since: str | None = None, until: str | None = None,
           quality: str | None = None, search: str | None = None,
           exported: bool | None = None, pruned: bool | None = None,
-          limit: int | None = 20) -> tuple[list[dict[str, Any]], int]:
-    """Filtered mission rows, newest first. Returns (rows, total_matching).
+          limit: int | None = 20, oldest_first: bool = False
+          ) -> tuple[list[dict[str, Any]], int]:
+    """Filtered mission rows, newest first (``oldest_first``: oldest
+    first, so ``limit`` keeps the oldest). Returns (rows, total_matching).
 
     ``search`` keeps the missions whose goal or notes contain every one of
     its words (see :func:`search_terms`). ``exported`` keeps only the
@@ -439,7 +441,8 @@ def query(operator: str | None = None, location: str | None = None,
                 f"SELECT COUNT(*) FROM {source}{clause}", params).fetchone()[0]
             rows = con.execute(
                 f"SELECT missions.*, {export_columns} FROM {source}{clause} "
-                f"ORDER BY created_at DESC LIMIT ?",
+                f"ORDER BY created_at {'ASC' if oldest_first else 'DESC'} "
+                f"LIMIT ?",
                 [*params, -1 if limit is None else limit]).fetchall()
     except sqlite3.OperationalError as exc:
         if "no such table" in str(exc):

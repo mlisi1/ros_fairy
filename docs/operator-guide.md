@@ -201,6 +201,7 @@ ros2 fairy list --all --path          # every mission, with folders
 ros2 fairy list --operator ana --since 2026-10-01 --quality poor
 ros2 fairy list --search "sonar pier"  # goal or notes mention both words
 ros2 fairy list --not-exported        # not sent anywhere yet
+ros2 fairy list --reverse             # the oldest 20, oldest at the bottom
 ros2 fairy export 1                   # newest mission → ./<name>.zip + .sha256
 ros2 fairy export --today -o /media/usb/
 ros2 fairy export 3 2 1 -o /media/usb/  # the last three missions
@@ -355,11 +356,14 @@ source of truth; the list is only a cache.
 | fix a saved mission's briefing | `ros2 fairy mission_edit <n>` |
 | attach a bag recorded elsewhere | `ros2 fairy adopt <folder>` |
 | find a mission | `ros2 fairy list` |
-| send a mission to someone | `ros2 fairy export <n>` |
+| see the oldest missions | `ros2 fairy list --reverse` |
+| send missions to someone | `ros2 fairy export <n> [<n>…] -o <folder>` |
+| send yesterday's missions | `ros2 fairy export --yesterday -o <folder>` |
 | check a mission is intact | `ros2 fairy verify <n>` |
 | check a bundle you were sent | `ros2 fairy verify <file>` |
 | see what hasn't been exported yet | `ros2 fairy list --not-exported` |
 | compare two missions | `ros2 fairy diff <older> <newer>` |
 | fix a bag that won't play | `ros2 fairy repair <n>` |
+| free disk space (exported missions) | `ros2 fairy prune --older-than <days> --bundle <usb>` |
 
 Every option is listed in the [command reference](commands.md).

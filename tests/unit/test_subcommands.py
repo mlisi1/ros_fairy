@@ -676,6 +676,46 @@ def test_list_exported_filters_and_marks(fairy_dirs, capsys):
     assert "✓" in row_of[a] and "✓" not in row_of[b]
 
 
+def _three_dated_missions(fairy_dirs) -> list[str]:
+    """Three missions on 10, 11 and 12 June, oldest first."""
+    ids = []
+    for day in (10, 11, 12):
+        crate = _make_archive(fairy_dirs,
+                              created_at=f"2026-06-{day}T09:00:00+00:00")
+        ids.append(json.loads((crate / "mission_record.json").read_text())
+                   ["identity"]["mission_id"])
+    return ids
+
+
+def test_list_reverse_picks_the_oldest(fairy_dirs, capsys):
+    old, mid, new = _three_dated_missions(fairy_dirs)
+
+    def listed(**kw):
+        args = SimpleNamespace(json=True, limit=2, **kw)
+        assert list_missions.run(args) == 0
+        return [m["mission_id"]
+                for m in json.loads(capsys.readouterr().out)["missions"]]
+    assert listed() == [new, mid]
+    assert listed(reverse=True) == [old, mid]
+    assert listed(reverse=True, all=True) == [old, mid, new]
+
+
+def test_list_reverse_prints_the_oldest_last(fairy_dirs):
+    old, mid, new = _three_dated_missions(fairy_dirs)
+
+    def printed(**kw) -> str:
+        console = Console(file=io.StringIO(), width=200, force_terminal=False)
+        assert list_missions.run(SimpleNamespace(**kw), console=console) == 0
+        return console.file.getvalue()
+    out = printed(all=True)
+    assert out.index(old) < out.index(mid) < out.index(new)
+    out = printed(all=True, reverse=True)
+    assert out.index(new) < out.index(mid) < out.index(old)
+    out = printed(limit=2, reverse=True)
+    assert new not in out and out.index(mid) < out.index(old)
+    assert "Showing the oldest 2 of 3 missions" in out
+
+
 def test_list_exported_flags_parse(fairy_dirs):
     import argparse
     parser = argparse.ArgumentParser()
