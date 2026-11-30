@@ -11,14 +11,13 @@ Unreleased
   ``--today``.
 * ``prune`` frees disk space: it deletes the recordings' data files of
   missions already exported, keeping everything else (each recording's
-  ``metadata.yaml`` included), once the bundle is read and checked, on
-  another disk, to hold those exact recordings. ``--force`` overrides only
-  what couldn't be checked, with a warning. The operator's name is always
-  asked and recorded, with the bundle, in the new
-  ``provenance.bags_pruned`` (record format 1.4); the files are deleted
-  through ``sudo``. ``list`` marks pruned missions and filters them
-  (``--pruned``, ``--not-pruned``); ``verify`` accepts them; ``export`` and
-  ``repair`` refuse them.
+  ``metadata.yaml`` included). The bundle isn't looked for, since it's
+  usually uploaded elsewhere and deleted: the export record is enough. The
+  operator's name is always asked and recorded, with the export, in the
+  new ``provenance.bags_pruned`` (record format 1.4); the files are
+  deleted through ``sudo``. ``list`` marks pruned missions and filters
+  them (``--pruned``, ``--not-pruned``); ``verify`` accepts them;
+  ``export`` and ``repair`` refuse them.
 * ``./update.sh`` updates a checkout and its install: a checkout on
   ``main`` moves to the newest release tag, one on another branch (e.g.
   ``devel``) to its newest commit. It shows what changes and asks, refuses
@@ -30,7 +29,8 @@ Unreleased
 * A batch ``export`` refuses an ``-o`` that names a bundle file
   (``-o all.zip``) instead of making a folder with that name.
 * ``mission_delete --yesterday`` deletes every mission recorded yesterday,
-  like ``--today``.
+  like ``--today``, and ``mission_delete`` takes several mission IDs; if
+  one isn't found, nothing is deleted.
 * ``mission_delete``'s batch forms no longer ask a sudoer with a
   password-less rule for a password before deleting (``sudo true`` instead
   of ``sudo -v``, as ``prune`` does).

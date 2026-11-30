@@ -423,12 +423,12 @@ ros2 fairy mission_edit 1 --notes "weather fine" --redact --by "Ana Rossi"
 ## mission_delete
 
 ```
-ros2 fairy mission_delete (MISSION_ID | --today | --yesterday | --all) [--debug]
+ros2 fairy mission_delete (MISSION_ID... | --today | --yesterday | --all) [--debug]
 ```
 
 | Form | |
 | --- | --- |
-| `MISSION_ID` | One mission, by exact ID only (not a number or a path). |
+| `MISSION_ID...` | One or more missions, by exact ID only (not a number or a path). If one isn't found, nothing is deleted. Several use `sudo`. |
 | `--today` | Every mission recorded today. Uses `sudo`. |
 | `--yesterday` | Every mission recorded yesterday. Uses `sudo`. |
 | `--all` | Every saved mission. Uses `sudo`. |
@@ -442,60 +442,46 @@ mission whole. There is no `--yes`.
 ## prune
 
 ```
-ros2 fairy prune (MISSION... | --older-than DAYS) [--bundle PATH]...
-                 [--force] [--dry-run] [--by NAME] [--yes] [--json] [--debug]
+ros2 fairy prune (MISSION... | --older-than DAYS) [--dry-run] [--by NAME]
+                 [--yes] [--json] [--debug]
 ```
 
 Deletes the recordings' data files (`.mcap`, `.db3`, `.zstd`…) of missions
-that were exported, once their copy is checked. Everything else stays:
-the mission record, README, RO-Crate, harvest, calibrations, and each
-recording's `metadata.yaml`. Every command that doesn't need the recordings
-themselves keeps working.
+that were exported. Everything else stays: the mission record, README,
+RO-Crate, harvest, calibrations, and each recording's `metadata.yaml`.
+Every command that doesn't need the recordings themselves keeps working.
 
 | Option | |
 | --- | --- |
 | `MISSION...` | One or more missions: number, ID or archive folder. |
 | `--older-than DAYS` | Every mission saved at least DAYS days ago. |
-| `--bundle`, `-b PATH` | Where the exported copies are: a bundle file, or a folder of bundles named as `export` names them (repeatable). Default: where the export record says the bundle was written. |
-| `--force` | Go ahead when the copy can't be read (the export record is trusted instead) or is on the same disk as the archive. Each mission forced is warned about, and the overridden checks are recorded in it. |
 | `--dry-run`, `-n` | Show what would be pruned; change nothing. |
 | `--by NAME` | Your full name, recorded in each mission. Asked when not given; required without a terminal and with `--json`. |
 | `--yes`, `-y` | Don't ask before deleting. Implied by `--json`. |
 
-A mission's recordings are deleted only when a copy of them is checked now,
-on another disk:
-
-- **The copy is read and checked.** The bundle's `.sha256` file, then
-  everything [`verify`](#verify) checks inside it.
-- **It's this mission, with the same recordings.** Every recording file
-  listed in the archive's record is in the bundle with the same sha256.
-  A bundle exported before a `mission_edit` still counts: edits don't touch
-  recordings.
-- **It's on another disk.** A copy next to the archive saves no space, and
-  one disk failure would lose both.
-
-`--force` overrides only what couldn't be checked: no readable bundle, or a
-bundle on the same disk. It never overrides what was checked and found
-wrong: a damaged bundle, another mission's, different recordings. Nor a
-mission never exported, an archive changed by hand, or recordings saved
+A mission is pruned once it was [exported](#export): `list --exported`
+shows which, `list --not-exported` the ones it would skip. The bundle isn't looked for or read, since exported missions
+are usually uploaded elsewhere and the bundle deleted. Make sure that copy
+is kept: once pruned, it's the only one. A
+[`mission_edit`](#mission_edit) forgets the export, so an edited mission
+has to be exported again first. Never pruned: a mission never exported, an
+archive changed by hand (see [`verify`](#verify)), or recordings saved
 before 1.0 without checksums.
 
-One progress display follows the whole run: the copies being checked (each
-bundle is read in full, so this takes about as long as `verify` on it), then
-the space being freed. It then lists the missions with the copy each was
-checked against, says what is
+It lists the missions with the export each was pruned on, says what is
 skipped and why, asks your name and then to confirm (default no). The files
 are deleted through `sudo`, so the system's auth log keeps the command
 next to your account; an operator without `sudo` rights can't prune. The
-mission record is written first (`provenance.bags_pruned`: when, who, the
-bundle and its sha256, any check forced), then the files go. If it stops in
-between, `verify` says so and pruning the mission again finishes the job.
+mission record is written first (`provenance.bags_pruned`: when, who, and
+the export: when, which bundle, its sha256), then the files go. If it stops
+in between, `verify` says so and pruning the mission again finishes the job.
 
 A pruned mission shows **pruned** under **Size** in [`list`](#list); `verify`
-passes, noting when, by whom, and against which copy. `export` and `repair`
-refuse it: there's no complete mission left to export, and a bundle without
-recordings could later pass for a full copy. The bundle it was checked
-against is now the only copy of the recordings: keep it.
+passes, noting when, by whom, and the bundle it was exported as. `export`
+and `repair` refuse it: there's no complete mission left to export, and a
+bundle without recordings could later pass for a full copy. The recordings'
+checksums stay in the record, so the uploaded bundle can still be checked
+against them.
 
 ## list
 

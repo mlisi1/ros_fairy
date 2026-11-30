@@ -311,29 +311,28 @@ compressed as a whole file (`.mcap.zstd`, `.db3.zstd`) can't be repaired.
 ### Deleting saved missions: `mission_delete`
 
 ```bash
-ros2 fairy mission_delete m-20261002-082109-1a2b
-ros2 fairy mission_delete --today     # batch forms ask for your sudo password
+ros2 fairy mission_delete m-20261002-082109-1a2b m-20261002-093015-7c3d
+ros2 fairy mission_delete --today     # several missions: asks for your sudo password
 ```
 
-Deletes for good. It only accepts an exact mission ID (never a number, so a typo
+Deletes for good. It only accepts exact mission IDs (never a number, so a typo
 can't delete the wrong one), or `--today`/`--yesterday`/`--all`. It asks you to confirm, then
 prompts you to type a confirmation phrase, shown on screen.
 
 ### The disk is filling up: `prune`
 
 ```bash
-ros2 fairy export --all -o /media/usb/                     # first, a copy
-ros2 fairy prune --older-than 30 --bundle /media/usb/ --dry-run
-ros2 fairy prune --older-than 30 --bundle /media/usb/
+ros2 fairy export --all -o /media/usb/      # first, a copy (then upload it)
+ros2 fairy prune --older-than 30 --dry-run
+ros2 fairy prune --older-than 30
 ```
 
 Deletes the recordings of missions already exported, keeping everything
-else about them. It does so only after reading the bundle on the USB stick
-(or wherever `--bundle` points) and checking it holds those exact
-recordings, on another disk. It asks your name, which is recorded in each
-mission, and your `sudo` password. Missions it can't check are skipped,
-with the reason; `--force` goes ahead for some of them, with a warning.
-Keep the bundles: they are now the only copy of the recordings.
+else about them. Missions never exported are skipped, with the reason; you
+can also name missions (`ros2 fairy prune 3 4 5`). The bundle isn't
+checked, so you can upload it and delete it from the stick first, but
+keep the uploaded copy: it is now the only one of the recordings. It asks
+your name, which is recorded in each mission, and your `sudo` password.
 
 ### The mission list looks wrong: `reindex`
 
@@ -364,6 +363,6 @@ source of truth; the list is only a cache.
 | see what hasn't been exported yet | `ros2 fairy list --not-exported` |
 | compare two missions | `ros2 fairy diff <older> <newer>` |
 | fix a bag that won't play | `ros2 fairy repair <n>` |
-| free disk space (exported missions) | `ros2 fairy prune --older-than <days> --bundle <usb>` |
+| free disk space (exported missions) | `ros2 fairy prune --older-than <days>` |
 
 Every option is listed in the [command reference](commands.md).

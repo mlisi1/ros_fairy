@@ -1,5 +1,5 @@
-"""ros2 fairy prune: recordings go only against a checked copy, and the
-mission stays whole and verifiable without them."""
+"""ros2 fairy prune: recordings go only once the mission was exported, and
+the mission stays whole and verifiable without them."""
 
 import io
 import json
@@ -25,12 +25,6 @@ def _text(console) -> str:
     return " ".join(console.file.getvalue().split())
 
 
-@pytest.fixture
-def other_disk(monkeypatch):
-    """Every bundle counts as on another disk (tmp_path is one disk)."""
-    monkeypatch.setattr(pruning, "_same_disk", lambda a, b: False)
-
-
 @pytest.fixture(autouse=True)
 def no_sudo(monkeypatch):
     """Delete directly instead of through sudo."""
@@ -53,8 +47,8 @@ def _export(crate, share: Path) -> Path:
 
 
 def _args(**overrides):
-    base = dict(mission=[], older_than=None, bundle=None, force=False,
-                dry_run=False, by="Ana Rossi", yes=True, json=True)
+    base = dict(mission=[], older_than=None, dry_run=False, by="Ana Rossi",
+                yes=True, json=True)
     base.update(overrides)
     return SimpleNamespace(**base)
 
@@ -76,7 +70,7 @@ def _fails(crate) -> list[str]:
 
 
 def test_prune_keeps_everything_but_the_recordings(fairy_dirs, tmp_path,
-                                                   other_disk, capsys):
+                                                   capsys):
     crate = _make_archive(fairy_dirs)
     bundle = _export(crate, tmp_path / "usb")
     size = sum(p.stat().st_size for p in _data_files(crate))
@@ -89,8 +83,9 @@ def test_prune_keeps_everything_but_the_recordings(fairy_dirs, tmp_path,
     assert list((crate / "bags").rglob("metadata.yaml"))
     record = locate.load_record(crate)
     pruned = record.provenance.bags_pruned
-    assert pruned.by == "Ana Rossi" and pruned.bundle_verified
+    assert pruned.by == "Ana Rossi" and not pruned.bundle_verified
     assert pruned.bundle_path == str(bundle) and not pruned.forced
+    assert pruned.exported_at and pruned.bundle_sha256
     assert pruned.freed_bytes == size and pruned.files
     assert record.schema_version == "1.4"
     # Still a whole mission: checksums, RO-Crate references, README.
@@ -108,91 +103,39 @@ def test_prune_keeps_everything_but_the_recordings(fairy_dirs, tmp_path,
     assert index.query(pruned=False, limit=None)[1] == 0
 
 
-def test_same_disk_needs_force_and_is_recorded(fairy_dirs, tmp_path,
-                                               capsys):
+def test_the_bundle_isnt_needed_any_more(fairy_dirs, tmp_path, capsys):
+    """Exported missions are uploaded elsewhere and the bundle deleted: the
+    export record is enough."""
     crate = _make_archive(fairy_dirs)
-    _export(crate, tmp_path / "share")
+    bundle = _export(crate, tmp_path / "usb")
+    bundle.unlink()
     code, data = _run(capsys, mission=[str(crate)])
-    assert code == 1 and data["pruned"] == 0
-    assert "same disk" in data["skipped"][0]["overridable"][0]
-    assert _data_files(crate)
-
-    code, data = _run(capsys, mission=[str(crate)], force=True)
-    assert code == 0 and data["pruned"] == 1
-    pruned = locate.load_record(crate).provenance.bags_pruned
-    assert pruned.bundle_verified and "same disk" in pruned.forced[0]
-    statuses = {c["title"]: c["status"]
-                for c in verify.verify_archive(crate)}
-    assert any(s == verify.WARN and "--force" in t
-               for t, s in statuses.items())
-
-
-def test_a_moved_bundle_is_found_with_bundle(fairy_dirs, tmp_path,
-                                             other_disk, capsys):
-    crate = _make_archive(fairy_dirs)
-    bundle = _export(crate, tmp_path / "share")
-    moved = tmp_path / "nas"
-    moved.mkdir()
-    bundle.rename(moved / bundle.name)
-    (bundle.parent / f"{bundle.name}.sha256").rename(
-        moved / f"{bundle.name}.sha256")
-
-    code, data = _run(capsys, mission=[str(crate)])
-    assert code == 1 and "export record says" in \
-        data["skipped"][0]["overridable"][0]
-    code, data = _run(capsys, mission=[str(crate)], bundle=[str(moved)])
     assert code == 0 and data["pruned"] == 1
     assert locate.load_record(crate).provenance.bags_pruned.bundle_path == \
-        str(moved / bundle.name)
+        str(bundle)
+    assert _fails(crate) == []
 
 
-def test_force_trusts_the_export_record_when_nothing_can_be_read(
-        fairy_dirs, tmp_path, other_disk, capsys):
+def test_an_edited_mission_must_be_exported_again(fairy_dirs, tmp_path,
+                                                  capsys):
     crate = _make_archive(fairy_dirs)
-    bundle = _export(crate, tmp_path / "share")
-    bundle.unlink()
-    code, data = _run(capsys, mission=[str(crate)], force=True)
-    assert code == 0 and data["pruned"] == 1
-    pruned = locate.load_record(crate).provenance.bags_pruned
-    assert not pruned.bundle_verified and pruned.forced
-    assert pruned.bundle_path == str(bundle)
-
-
-def test_a_damaged_copy_is_never_overridden(fairy_dirs, tmp_path,
-                                            other_disk, capsys):
-    crate = _make_archive(fairy_dirs)
-    bundle = _export(crate, tmp_path / "share")
-    data_bytes = bytearray(bundle.read_bytes())
-    data_bytes[len(data_bytes) // 2] ^= 0xFF
-    bundle.write_bytes(bytes(data_bytes))
-    code, data = _run(capsys, mission=[str(crate)], force=True)
-    assert code == 1 and data["pruned"] == 0
-    assert data["skipped"][0]["problems"]
-    assert _data_files(crate)
-
-
-def test_another_missions_bundle_is_refused(fairy_dirs, tmp_path,
-                                            other_disk, capsys):
-    crate = _make_archive(fairy_dirs, created_at="2026-06-10T09:00:00+00:00")
-    other = _make_archive(fairy_dirs, created_at="2026-06-11T09:00:00+00:00")
-    wrong = _export(other, tmp_path / "share")
-    code, data = _run(capsys, mission=[str(crate)], bundle=[str(wrong)],
-                      force=True)
-    assert code == 1
-    skipped = data["skipped"][0]
-    assert any("another mission" in n for n in skipped["notes"])
+    _export(crate, tmp_path / "usb")
+    _, crate = edit.apply(crate, {"goal": "A better goal"})
+    index.forget_export(locate.load_record(crate).identity.mission_id)
+    code, data = _run(capsys, mission=[str(crate)])
+    assert code == 1 and "never exported" in data["skipped"][0]["problems"][0]
     assert _data_files(crate)
 
 
 def test_never_exported_is_never_pruned(fairy_dirs, capsys):
     crate = _make_archive(fairy_dirs)
-    code, data = _run(capsys, mission=[str(crate)], force=True)
+    code, data = _run(capsys, mission=[str(crate)])
     assert code == 1
     assert "never exported" in data["skipped"][0]["problems"][0]
     assert _data_files(crate)
 
 
-def test_dry_run_changes_nothing(fairy_dirs, tmp_path, other_disk, capsys):
+def test_dry_run_changes_nothing(fairy_dirs, tmp_path, capsys):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
     before = (crate / "mission_record.json").read_text()
@@ -202,7 +145,7 @@ def test_dry_run_changes_nothing(fairy_dirs, tmp_path, other_disk, capsys):
     assert _data_files(crate)
 
 
-def test_the_name_is_always_asked(fairy_dirs, tmp_path, other_disk, capsys,
+def test_the_name_is_always_asked(fairy_dirs, tmp_path, capsys,
                                   monkeypatch):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
@@ -224,7 +167,7 @@ def test_the_name_is_always_asked(fairy_dirs, tmp_path, other_disk, capsys,
     assert locate.load_record(crate).provenance.bags_pruned.by == "Ana Rossi"
 
 
-def test_declining_changes_nothing(fairy_dirs, tmp_path, other_disk):
+def test_declining_changes_nothing(fairy_dirs, tmp_path):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
     with mock.patch("rich.prompt.Confirm.ask", return_value=False):
@@ -234,27 +177,26 @@ def test_declining_changes_nothing(fairy_dirs, tmp_path, other_disk):
     assert _data_files(crate)
 
 
-def test_force_warns(fairy_dirs, tmp_path):
+def test_it_warns_the_bundle_isnt_checked(fairy_dirs, tmp_path):
     crate = _make_archive(fairy_dirs)
-    _export(crate, tmp_path / "share")  # same disk
+    _export(crate, tmp_path / "usb")
     console = _console()
-    assert prune.run(_args(mission=[str(crate)], force=True, json=False),
+    assert prune.run(_args(mission=[str(crate)], json=False),
                      console=console) == 0
-    assert "Warning — --force" in _text(console)
+    assert "aren't checked" in _text(console)
     assert "gone for good" in _text(console)
 
 
-def test_an_interrupted_prune_is_finished(fairy_dirs, tmp_path, other_disk,
+def test_an_interrupted_prune_is_finished(fairy_dirs, tmp_path,
                                           capsys):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
-    plan = pruning.plan(crate, index.query(limit=None)[0][0]["export"], [],
-                        single=True)
+    plan = pruning.plan(crate, index.query(limit=None)[0][0]["export"])
 
     def crash(paths):
         raise subprocess.CalledProcessError(1, "rm")
     with pytest.raises(subprocess.CalledProcessError):
-        pruning.apply(plan, "Ana Rossi", [], remove=crash)
+        pruning.apply(plan, "Ana Rossi", remove=crash)
     assert locate.load_record(crate).provenance.bags_pruned is not None
     assert _data_files(crate)
     checks = verify.verify_archive(crate)
@@ -266,7 +208,7 @@ def test_an_interrupted_prune_is_finished(fairy_dirs, tmp_path, other_disk,
     assert _data_files(crate) == []
 
 
-def test_older_than_selects_by_age(fairy_dirs, tmp_path, other_disk, capsys):
+def test_older_than_selects_by_age(fairy_dirs, tmp_path, capsys):
     old = _make_archive(fairy_dirs, created_at="2020-01-01T09:00:00+00:00")
     from datetime import datetime, timezone
     new = _make_archive(fairy_dirs,
@@ -286,7 +228,6 @@ def test_older_than_selects_by_age(fairy_dirs, tmp_path, other_disk, capsys):
     (dict(), "one of the two"),
     (dict(mission=["1"], older_than=3), "one of the two"),
     (dict(older_than=-1), "0 or more"),
-    (dict(mission=["1"], bundle=["/nowhere/x.zip"]), "doesn't exist"),
 ])
 def test_wrong_uses(fairy_dirs, capsys, overrides, says):
     code, data = _run(capsys, **overrides)
@@ -294,7 +235,7 @@ def test_wrong_uses(fairy_dirs, capsys, overrides, says):
 
 
 def test_pruned_missions_cant_be_exported_or_repaired(fairy_dirs, tmp_path,
-                                                     other_disk, capsys):
+                                                     capsys):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
     assert _run(capsys, mission=[str(crate)])[0] == 0
@@ -315,7 +256,7 @@ def test_pruned_missions_cant_be_exported_or_repaired(fairy_dirs, tmp_path,
 
 
 def test_a_pruned_mission_can_still_be_edited(fairy_dirs, tmp_path,
-                                              other_disk, capsys):
+                                              capsys):
     crate = _make_archive(fairy_dirs)
     _export(crate, tmp_path / "usb")
     assert _run(capsys, mission=[str(crate)])[0] == 0
@@ -337,8 +278,7 @@ def test_only_files_inside_bags_are_deleted(tmp_path):
             pruning._inside_bags(crate, rel)
 
 
-def test_one_progress_display_covers_the_run(fairy_dirs, tmp_path,
-                                             other_disk):
+def test_one_progress_display_covers_the_run(fairy_dirs, tmp_path):
     crate1 = _make_archive(fairy_dirs, created_at="2026-06-10T09:00:00+00:00")
     crate2 = _make_archive(fairy_dirs, created_at="2026-06-11T09:00:00+00:00")
     _export(crate1, tmp_path / "usb")
@@ -347,7 +287,5 @@ def test_one_progress_display_covers_the_run(fairy_dirs, tmp_path,
     assert prune.run(_args(mission=[str(crate1), str(crate2)], json=False),
                      console=console) == 0
     out = console.file.getvalue()
-    assert "Checking copies" in out and "2/2 missions" in out
-    assert f"{crate1.name}.zip" in out  # the bundle being read
-    assert "Pruning" in out
+    assert "Pruning" in out and "2/2 missions" in out
     assert _data_files(crate1) == [] and _data_files(crate2) == []

@@ -360,7 +360,8 @@ class RecordEdit(_Model):
 
 
 class BagsPruned(_Model):
-    """The recordings' data files were removed from the archive (1.4).
+    """The recordings' data files were removed from the archive (1.4),
+    once the mission had been exported.
 
     Everything else stays, each recording's metadata.yaml included, and so
     do the recordings' checksums (``bags[].file_sha256``): a copy can still
@@ -369,12 +370,16 @@ class BagsPruned(_Model):
     # The account that ran it (behind sudo), and the person's name.
     account: str = ""
     by: str
-    # The bundle the recordings were checked in, as it was then.
+    # The export it was pruned on, from the export record: when, where
+    # the bundle was written, and the bundle's sha256.
+    exported_at: str | None = None
     bundle_path: str | None = None
     bundle_sha256: str | None = None
-    # False when --force went ahead without reading the bundle.
-    bundle_verified: bool = True
-    # The checks --force overrode, in plain words; empty when none.
+    # Whether the bundle was read and checked when pruning. Pruning trusts
+    # the export record now; only records pruned by the first, unreleased
+    # version may say True, or list in ``forced`` the checks --force
+    # overrode.
+    bundle_verified: bool = False
     forced: list[str] = Field(default_factory=list)
     # Crate-relative paths of the files removed, and their total size.
     files: list[str] = Field(default_factory=list)

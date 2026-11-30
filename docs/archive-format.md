@@ -97,12 +97,13 @@ no `before`, and earlier entries of the same fields are blanked: their
 
 `provenance.bags_pruned` is set when [`prune`](commands.md#prune) deleted the
 recordings' data files: `at`, `account` (the one behind `sudo`), `by` (the
-person's name), `bundle_path` and `bundle_sha256` (the copy checked),
-`bundle_verified` (`false` when `--force` went ahead without reading it),
-`forced` (the checks `--force` overrode, in words), `files` (the
-crate-relative paths deleted) and `freed_bytes`. The recordings' entries in
-`bags[]` are unchanged, `file_sha256` included, so the copy can still be
-checked against them. Each recording keeps its `metadata.yaml`.
+person's name), `exported_at`, `bundle_path` and `bundle_sha256` (the
+export it was pruned on, from the export record), `files` (the
+crate-relative paths deleted) and `freed_bytes`. `bundle_verified` and
+`forced` are `false` and empty: only records pruned by a development
+version, which read the bundle and had a `--force`, may say otherwise. The
+recordings' entries in `bags[]` are unchanged, `file_sha256` included, so
+any copy can still be checked against them. Each recording keeps its `metadata.yaml`.
 
 Each `health_warnings[]` entry has `topic`, `sensor_id`, `kind`, `plain_text`,
 `start_offset_s` and `duration_s`. The kinds are listed in
@@ -144,7 +145,7 @@ load it.
 | `#sensor-<id>` | `sosa:Sensor` | Each declared sensor: topic, frame, whether it was detected, and its calibration file (`subjectOf`). |
 | `https://github.com/mlisi1/ros_fairy` | `SoftwareApplication` | The ROS F.A.I.R.y build that saved the crate (version, commit). |
 | `#ros2`, `#python-runtime`, `#container-<name>` | `SoftwareApplication` | The ROS distro, the Python runtime and each container. |
-| `bags/<name>/` | `Dataset` | Each recording: size, format, time span, one `variableMeasured` per topic (message count and type), health warnings as `comment`, and its files with their `sha256`. Once [pruned](commands.md#prune), only `metadata.yaml` is listed, and a `comment` says the data files were removed and where the checked copy is. |
+| `bags/<name>/` | `Dataset` | Each recording: size, format, time span, one `variableMeasured` per topic (message count and type), health warnings as `comment`, and its files with their `sha256`. Once [pruned](commands.md#prune), only `metadata.yaml` is listed, and a `comment` says the data files were removed and which bundle the mission was exported as. |
 | other files | `File` | Every other file in the crate, `checksums.sha256` included (without a `sha256` of its own), each listed once even when several sensors share a calibration file. |
 
 Values typed in by the operator (operator, place, the mission action) carry an

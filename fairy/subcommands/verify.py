@@ -169,13 +169,12 @@ def verify_tree(tree) -> list[dict]:
     if pruned is not None:
         when = pruned.at.astimezone().strftime("%Y-%m-%d")
         copy = Path(pruned.bundle_path).name if pruned.bundle_path else "?"
-        if pruned.bundle_verified and not pruned.forced:
-            add(OK, f"Recordings pruned on {when} by {pruned.by}",
-                f"checked copy: {copy}")
-        else:
+        if pruned.forced:  # only the first, unreleased prune had --force
             add(WARN, f"Recordings pruned on {when} by {pruned.by}, with "
-                      "--force", "; ".join(pruned.forced) or
-                f"copy not checked: {copy}")
+                      "--force", "; ".join(pruned.forced))
+        else:
+            add(OK, f"Recordings pruned on {when} by {pruned.by}",
+                f"exported as {copy}")
     for bag in record.bags:
         name = Path(bag.path).name
         if not tree.is_dir(bag.path):

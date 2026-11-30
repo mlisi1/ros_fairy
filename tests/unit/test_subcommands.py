@@ -2255,6 +2255,28 @@ def test_mission_delete_takes_exact_ids_only(fairy_dirs):
     assert next(iter(saved.values())).exists()
 
 
+def test_mission_delete_several_by_id(fairy_dirs):
+    from fairy.archive import index
+    saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",
+                   "2026-06-11T09:00:00+00:00", "2026-06-12T09:00:00+00:00")
+    a, b, keep = sorted(saved)
+    rc, out, calls, _ = _delete({"mission_id": [b, a, b]})
+    assert rc == 0 and "needs administrator (sudo)" in out
+    assert calls[0] == ["sudo", "true"]
+    assert [c[:3] for c in calls[1:]] == [["sudo", "rm", "-rf"]] * 2
+    assert [r["mission_id"] for r in index.query()[0]] == [keep]
+
+
+def test_mission_delete_one_unknown_id_deletes_nothing(fairy_dirs):
+    saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
+    (mid, path), = saved.items()
+    rc, out, calls, phrased = _delete({"mission_id": [mid, "m-nope"]},
+                                      confirm=())
+    assert rc == 1 and phrased == 0 and calls == []
+    assert "'m-nope'" in out and "Nothing was deleted" in out
+    assert path.exists()
+
+
 def test_mission_delete_all_asks_for_sudo_first(fairy_dirs):
     from fairy.archive import index
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",

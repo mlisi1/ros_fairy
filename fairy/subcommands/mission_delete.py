@@ -1,12 +1,13 @@
 """ros2 fairy mission_delete — permanently remove saved missions.
 
-One mission by ID, every mission (``--all``), today's (``--today``) or
-yesterday's (``--yesterday``). Every
+Missions by ID (one or several), every mission (``--all``), today's
+(``--today``) or yesterday's (``--yesterday``). Every
 form explains what is deleted, lists the missions, asks for confirmation and
 then requires the operator to type :data:`PHRASE` — there is no undo.
 
-The batch forms ask for sudo first and delete with it, so missions saved by
-other operator accounts (whose crates they own) can be removed too. Deletion
+The forms deleting several missions ask for sudo first and delete with it,
+so missions saved by other operator accounts (whose crates they own) can be
+removed too. Deletion
 only ever touches folders that are direct children of the archive directory.
 """
 
@@ -38,26 +39,38 @@ def _local_date(iso: str):
         return None
 
 
+def _ids(args) -> list[str]:
+    """The mission IDs given, each once, in the order given."""
+    given = getattr(args, "mission_id", None) or []
+    if isinstance(given, str):
+        given = [given]
+    return list(dict.fromkeys(given))
+
+
 def _select(args, console: Console) -> list[dict] | None:
     """The index rows to delete, or None after reporting a usage error."""
-    mission_id = getattr(args, "mission_id", None)
+    ids = _ids(args)
     all_mode = getattr(args, "all", False)
     today_mode = getattr(args, "today", False)
     yesterday_mode = getattr(args, "yesterday", False)
-    if sum([bool(mission_id), all_mode, today_mode, yesterday_mode]) != 1:
-        console.print("[red]Give one mission ID, or --all, --today or "
+    if sum([bool(ids), all_mode, today_mode, yesterday_mode]) != 1:
+        console.print("[red]Give mission IDs, or --all, --today or "
                       "--yesterday.[/red]")
         return None
     rows, _ = index.query(limit=None)
-    if mission_id:
+    if ids:
         # Exact IDs only: unlike export/verify, no "1 = newest" or paths here —
-        # a typo must not delete the wrong mission.
-        rows = [r for r in rows if r["mission_id"] == mission_id]
-        if not rows:
+        # a typo must not delete the wrong mission. One unknown ID and
+        # nothing is deleted.
+        by_id = {r["mission_id"]: r for r in rows}
+        unknown = [i for i in ids if i not in by_id]
+        if unknown:
             console.print(f"[red]There's no saved mission with ID "
-                          f"'{mission_id}'. `ros2 fairy list` shows the IDs."
+                          f"{', '.join(repr(i) for i in unknown)}. Nothing "
+                          "was deleted; `ros2 fairy list` shows the IDs."
                           "[/red]")
             return None
+        rows = [by_id[i] for i in ids]
     elif today_mode or yesterday_mode:
         day = datetime.now().astimezone().date()
         if yesterday_mode:
@@ -196,7 +209,7 @@ def run(args, console: Console | None = None) -> int:
                       "you have to type a confirmation phrase.[/red]")
         return 1
 
-    batch = not getattr(args, "mission_id", None)
+    batch = len(rows) > 1 or not _ids(args)
     _explain(console, rows, batch)
     n = len(rows)
     if not Confirm.ask(f"Delete {'these' if n != 1 else 'this'} {n} "
@@ -267,9 +280,10 @@ class MissionDeleteVerb(VerbExtension):
 
     def add_arguments(self, parser, cli_name):
         parser.add_argument(
-            "mission_id", nargs="?", metavar="MISSION_ID",
-            help="the mission to delete, e.g. m-20261002-082109-1a2b "
-                 "(shown by `ros2 fairy list`)")
+            "mission_id", nargs="*", metavar="MISSION_ID",
+            help="the missions to delete, by exact ID, e.g. "
+                 "m-20261002-082109-1a2b (shown by `ros2 fairy list`); "
+                 "several need sudo")
         parser.add_argument(
             "--all", action="store_true",
             help="delete every saved mission (needs sudo)")

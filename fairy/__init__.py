@@ -16,6 +16,6 @@ __version__ = "0.1.0"
 #   every changed field's value before and after, unless redacted
 #   (`--redact`: old values removed, the person's name recorded).
 # 1.4 (2026-11-27): provenance.bags_pruned — the recordings' data files
-#   were removed from the archive (`ros2 fairy prune`) once a copy was
-#   checked: when, by whom, the bundle checked, any check overridden.
+#   were removed from the archive (`ros2 fairy prune`) once the mission
+#   was exported: when, by whom, and the export (when, which bundle).
 SCHEMA_VERSION = "1.4"
