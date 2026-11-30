@@ -174,7 +174,9 @@ def verify_tree(tree) -> list[dict]:
                       "--force", "; ".join(pruned.forced))
         else:
             add(OK, f"Recordings pruned on {when} by {pruned.by}",
-                f"exported as {copy}")
+                f"exported as {copy}" + (f", uploaded to "
+                                         f"{pruned.uploaded_to}"
+                                         if pruned.uploaded_to else ""))
     for bag in record.bags:
         name = Path(bag.path).name
         if not tree.is_dir(bag.path):

@@ -121,9 +121,10 @@ saved missions).
 | `diff` | Compare two missions |
 | `verify` | Check that a saved mission, or an exported bundle, is complete and unmodified |
 | `export` | Package missions as `.zip`, `.tar`, `.tar.gz` or `.tar.zst` |
+| `upload` | Copy exported missions to cloud storage (S3, Google Drive, Nextcloud, SFTP, …) with rclone |
 | `mission_edit` | Fix a saved mission's briefing, keeping the change in its history |
 | `mission_delete` | Delete saved missions, after typing a confirmation |
-| `prune` | Free disk space: delete the recordings of exported missions, once their copy is checked |
+| `prune` | Free disk space: delete the recordings of exported missions, keeping everything else |
 | `repair` | Make recordings with a bad clock playable |
 | `reindex` | Rebuild the mission list from the archive |
 | `add_operator` | Let more accounts record missions |

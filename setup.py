@@ -126,6 +126,7 @@ setup(
             "doctor = fairy.subcommands.doctor:DoctorVerb",
             "export = fairy.subcommands.export:ExportVerb",
             "prune = fairy.subcommands.prune:PruneVerb",
+            "upload = fairy.subcommands.upload:UploadVerb",
             "repair = fairy.subcommands.repair:RepairVerb",
             "adopt = fairy.subcommands.adopt:AdoptVerb",
             "reindex = fairy.subcommands.reindex:ReindexVerb",

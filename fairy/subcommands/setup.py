@@ -1134,6 +1134,11 @@ def _add_setup_arguments(parser) -> None:
         "--storage", metavar="NAME",
         help="mission_record's storage (mcap, sqlite3), or `default` for "
              "rosbag2's")
+    edit.add_argument(
+        "--upload-to", metavar="DEST",
+        help="where `export --upload` and `upload` copy bundles: an rclone "
+             "destination such as lab-nas:fairy/heron (set the remote up "
+             "with `rclone config`), or `none`")
     edit.add_argument("--yes", "-y", action="store_true",
                       help="write the change without asking")
     parser.add_argument(

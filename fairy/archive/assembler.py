@@ -198,6 +198,8 @@ def _render_readme(record: MissionRecord, warnings: list[str]) -> str:
     if pruned is not None:
         copy = (f"; the mission was exported as "
                 f"{Path(pruned.bundle_path).name}"
+                + (f", uploaded to {pruned.uploaded_to}"
+                   if pruned.uploaded_to else "")
                 if pruned.bundle_path else "")
         lines.append(
             f"- **Recordings removed:** their data files were deleted from "

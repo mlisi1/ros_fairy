@@ -17,7 +17,7 @@ from typing import Any
 from fairy.manifest.schema import MissionRecord, read_record
 from fairy.utils import paths, topic_health
 
-DB_VERSION = "5"
+DB_VERSION = "6"
 
 
 class IndexUnavailableError(Exception):
@@ -70,7 +70,10 @@ CREATE TABLE IF NOT EXISTS exports (
     exported_at TEXT NOT NULL,
     bundle_path TEXT NOT NULL,
     format      TEXT NOT NULL,
-    sha256      TEXT NOT NULL
+    sha256      TEXT NOT NULL,
+    -- Version 6: where `upload` (or `export --upload`) copied the bundle.
+    uploaded_at TEXT,
+    uploaded_to TEXT
 );
 """
 
@@ -109,6 +112,11 @@ def _connect() -> sqlite3.Connection:
     if "pruned_at" not in existing:
         # Version 5. Nothing was pruned before the column existed.
         con.execute("ALTER TABLE missions ADD COLUMN pruned_at TEXT")
+    exports = {row[1] for row in con.execute("PRAGMA table_info(exports)")}
+    if "uploaded_to" not in exports:
+        # Version 6. Nothing was uploaded before the columns existed.
+        con.execute("ALTER TABLE exports ADD COLUMN uploaded_at TEXT")
+        con.execute("ALTER TABLE exports ADD COLUMN uploaded_to TEXT")
     con.execute("INSERT OR REPLACE INTO meta VALUES ('db_version', ?)",
                 (DB_VERSION,))
     return con
@@ -260,6 +268,34 @@ def mark_exported(mission_id: str, bundle_path: Path, fmt: str,
             "VALUES (?, ?, ?, ?, ?)",
             (mission_id, datetime.now(timezone.utc).isoformat(),
              str(bundle_path), fmt, sha256))
+
+
+def mark_uploaded(mission_id: str, destination: str) -> None:
+    """Record that the exported bundle of ``mission_id`` was copied to
+    ``destination``. A later export replaces the record, upload included:
+    the new bundle hasn't been uploaded."""
+    with _connect() as con:
+        con.execute(
+            "UPDATE exports SET uploaded_at = ?, uploaded_to = ? "
+            "WHERE mission_id = ?",
+            (datetime.now(timezone.utc).isoformat(), destination,
+             mission_id))
+
+
+def export_record(mission_id: str) -> dict[str, Any] | None:
+    """The export record of ``mission_id`` (see :data:`_EXPORT_COLUMNS`),
+    or None when it was never exported."""
+    if not paths.index_db_path().is_file():
+        return None
+    con = _connect()
+    try:
+        row = con.execute("SELECT * FROM exports WHERE mission_id = ?",
+                          (mission_id,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        return None
+    return {c: row[c] for c in _EXPORT_COLUMNS}
 
 
 def compact() -> None:
@@ -424,8 +460,12 @@ def query(operator: str | None = None, location: str | None = None,
         if has_exports:
             source = ("missions LEFT JOIN exports AS e "
                       "ON e.mission_id = missions.mission_id")
-            export_columns = ", ".join(f"e.{c} AS export_{c}"
-                                       for c in _EXPORT_COLUMNS)
+            # A read-only account may see a pre-6 index: nothing uploaded.
+            have = {row[1] for row in
+                    con.execute("PRAGMA table_info(exports)")}
+            export_columns = ", ".join(
+                f"e.{c} AS export_{c}" if c in have else
+                f"NULL AS export_{c}" for c in _EXPORT_COLUMNS)
             if exported is not None:
                 where.append("e.mission_id IS NOT NULL" if exported
                              else "e.mission_id IS NULL")
@@ -453,7 +493,8 @@ def query(operator: str | None = None, location: str | None = None,
     return [_with_export(dict(r)) for r in rows], total
 
 
-_EXPORT_COLUMNS = ("exported_at", "bundle_path", "format", "sha256")
+_EXPORT_COLUMNS = ("exported_at", "bundle_path", "format", "sha256",
+                   "uploaded_at", "uploaded_to")
 
 
 def _with_export(row: dict[str, Any]) -> dict[str, Any]:

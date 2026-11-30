@@ -37,6 +37,7 @@ Every verb is `ros2 fairy <verb>`. `ros2 fairy` on its own lists them.
 | [`diff`](#diff) | Compare two missions and show what changed |
 | [`verify`](#verify) | Check that a saved archive is complete and unmodified |
 | [`export`](#export) | Package missions into portable, checksummed files |
+| [`upload`](#upload) | Copy exported missions to cloud storage, with rclone |
 | [`repair`](#repair) | Make unplayable (bad-clock) recordings playable |
 | [`adopt`](#adopt) | Attach a bag recorded outside `mission_record` |
 | [`reindex`](#reindex) | Rebuild the mission list from the archives on disk |
@@ -107,6 +108,7 @@ and they combine in one call: one diff, one write.
 | `--remove-sensor ID` | Remove a sensor, and its calibration entry if no other sensor uses it. |
 | `--record-topics TOPICS` | What [`mission_record`](#mission_record) records: `/fix,/scan`, or `all`. |
 | `--storage NAME` | `mission_record`'s storage (`mcap`, `sqlite3`), or `default` for rosbag2's. |
+| `--upload-to DEST` | Where [`export --upload`](#export) and [`upload`](#upload) copy bundles: an rclone destination such as `lab-nas:fairy/heron`, or `none`. In a terminal it offers to install rclone, and to set up a remote it doesn't know with `rclone config`. A remote still unknown is refused (unless rclone isn't installed). |
 | `--yes`, `-y` | Write without asking. |
 
 The result is checked with the same rules the recording assistant uses before
@@ -156,6 +158,7 @@ Read-only checks, each reported as ok, warning, failure or skipped:
 | Harvest tools | an optional tool the harvest uses is missing (`lsusb`, `lspci`, `v4l2-ctl`, `udevadm`, `setpriv`, `dmesg`, or the `rocrate` package); the hint gives the install commands |
 | Disk space | less than 1 GiB free for the spool |
 | Docker | (skipped when Docker isn't used) |
+| Upload destination | The remote saved with `setup --upload-to` is unknown to this account's rclone, or rclone isn't installed (a warning: another account may have it). Skipped when none is saved. |
 | Saved missions | an interrupted save is waiting to be finished |
 
 Result: **READY**, **READY (with warnings)** or **NOT READY**. Exit code 1 only on
@@ -473,11 +476,13 @@ skipped and why, asks your name and then to confirm (default no). The files
 are deleted through `sudo`, so the system's auth log keeps the command
 next to your account; an operator without `sudo` rights can't prune. The
 mission record is written first (`provenance.bags_pruned`: when, who, and
-the export: when, which bundle, its sha256), then the files go. If it stops
+the export: when, which bundle, its sha256, where it was
+[uploaded](#upload)), then the files go. If it stops
 in between, `verify` says so and pruning the mission again finishes the job.
 
 A pruned mission shows **pruned** under **Size** in [`list`](#list); `verify`
-passes, noting when, by whom, and the bundle it was exported as. `export`
+passes, noting when, by whom, the bundle it was exported as and where it
+was uploaded. `export`
 and `repair` refuse it: there's no complete mission left to export, and a
 bundle without recordings could later pass for a full copy. The recordings'
 checksums stay in the record, so the uploaded bundle can still be checked
@@ -512,7 +517,8 @@ data quality, and a ✓ under **Exp** once the mission has been exported. The
 newest mission is last (with `--reverse`, the oldest). Filters combine: every one must match. `--json` prints
 `{"missions": [...], "total": N, "shown": M}`; each mission carries the index
 columns, `notes` included, and `export`: `null`, or the last export's
-`exported_at`, `bundle_path`, `format` and `sha256`.
+`exported_at`, `bundle_path`, `format`, `sha256`, and `uploaded_at` and
+`uploaded_to` (`null` until it's [uploaded](#upload)).
 
 An export stays marked after the bundle is moved or deleted (sending it
 somewhere is the point). It is forgotten when the bundle no longer matches the
@@ -593,6 +599,7 @@ checked.
 ros2 fairy export [MISSION... | --all | --today | --yesterday]
                   [--exclude ID]... [-o PATH]
                   [--format {zip,tar,tar.gz,tar.zst}] [--compress] [--force]
+                  [--upload | --upload-to DEST] [--delete-local]
                   [--yes] [--json] [--debug]
 ```
 
@@ -607,6 +614,9 @@ ros2 fairy export [MISSION... | --all | --today | --yesterday]
 | `--format` | `zip`, `tar`, or a compressed tar: `tar.gz` or `tar.zst`. Default: what the `-o` file name ends in, else `zip`. A file name that says another format than the bundle would have (`-o m.zip --format tar`) is refused. |
 | `--compress`, `-z` | Compress the bundle (see below). |
 | `--force` | Overwrite existing files. |
+| `--upload` | Copy each bundle to cloud storage as soon as it's written, to the destination saved with [`setup --upload-to`](#changing-one-part-of-the-configuration). See [`upload`](#upload). |
+| `--upload-to DEST` | The same, to this rclone destination. |
+| `--delete-local` | With `--upload`: delete each local bundle once the uploaded copy is checked. Then a batch export needs room for the largest bundle only. |
 | `--yes`, `-y` | Don't ask before `--all`/`--today`/`--yesterday` exports. Missions named one by one aren't asked about, unless the disk looks too small. Implied by `--json`. |
 
 Each bundle holds the mission folder under one top-level folder, next to a
@@ -631,6 +641,63 @@ that fail `verify` are exported with a warning. [Pruned](#prune) missions
 are refused, and left out of `--all`, `--today` and `--yesterday`. The archive is never modified.
 Exit 1 if any export failed. The recipient can check the bundle as it is, with
 [`verify`](#verify).
+
+With `--upload`, the destination is checked before anything is exported
+(rclone installed, the remote known); an upload that fails leaves the
+bundle where it was written, still exported, and makes the exit 1.
+
+## upload
+
+```
+ros2 fairy upload [MISSION... | --all] [--to DEST] [--delete-local]
+                  [--yes] [--json] [--debug]
+```
+
+Copies exported bundles to cloud storage with
+[rclone](https://rclone.org/), which supports S3 and S3-compatible storage,
+Google Drive, OneDrive, Dropbox, Nextcloud and other WebDAV servers, SFTP,
+and many more. fairy holds no credentials: the storage is an rclone
+*remote* (say `lab-nas`), set up once by the account that exports. One
+command does it all:
+
+```bash
+ros2 fairy setup --upload-to lab-nas:fairy/heron
+ros2 fairy export --today -o ~/exports/ --upload --delete-local
+```
+
+When rclone isn't installed, `setup --upload-to` offers to install it
+(`sudo apt install rclone`). When it has no remote by that name, it offers
+to run `rclone config`, which asks its own questions: choose **n** (new
+remote), give the name, pick the storage, then **q** to come back and save
+the destination. Run setup without `sudo`: the remote belongs to the
+account that runs `rclone config`. Storage that logs in through a web
+browser (Google Drive, OneDrive, Dropbox) on a robot without one: answer
+**n** to "Use web browser" and follow rclone's instructions, which run
+`rclone authorize` on a computer that has a browser. With `--yes` or no
+terminal nothing is offered; give the destination with `--to` on each
+command instead, if you prefer not to save one.
+
+| Option | |
+| --- | --- |
+| `MISSION...` | Exported missions to upload: number, ID or archive folder. If one wasn't exported, or its bundle isn't there any more, nothing is uploaded. Default: the newest. |
+| `--all` | Every exported mission not uploaded yet whose bundle is still here. |
+| `--to DEST` | An rclone destination: `remote:`, `remote:folder`, or a local folder (a mounted disk). Default: the one saved with `setup --upload-to`. |
+| `--delete-local` | Delete each local bundle once rclone has compared it with the uploaded copy. |
+| `--yes`, `-y` | Don't ask before `--all`. Implied by `--json`. |
+
+Each bundle goes into the destination with its `.sha256` file, under the
+same name. A bundle is read first and refused if it isn't the one that was
+exported (its sha256 differs). rclone checks every file it copies: the size,
+and a hash when the storage keeps one. With `--delete-local`, `rclone check`
+compares the two copies again before the local files are deleted; the
+output says whether it compared hashes or, for storage that keeps none
+rclone can use, only sizes.
+
+The upload is recorded with the export (`list --json` shows `uploaded_to`),
+and [`prune`](#prune) records it in the mission. Exporting the mission again
+forgets it: the new bundle hasn't been uploaded. [`doctor`](#doctor) checks
+that rclone is installed and knows the saved destination's remote, for the
+account that runs it. Exit 1 if any upload failed.
 
 ## repair
 

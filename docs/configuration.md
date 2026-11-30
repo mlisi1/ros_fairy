@@ -104,6 +104,8 @@ calibrations:                     # optional
 recording:                        # optional, used by mission_record
   topics: [/fix, /depth]          # default: record all topics
   storage: mcap                   # default: rosbag2's default
+export:                           # optional
+  upload_to: lab-nas:fairy/heron  # an rclone destination, for uploads
 ```
 
 | Section | Required fields | Notes |
@@ -113,6 +115,7 @@ recording:                        # optional, used by mission_record
 | `sensors[]` | `sensor_id`, `type`, `make_model`, `topic` | `sensor_id` must be unique. Topics are made absolute. |
 | `calibrations[]` | `name`, `source_path` | The file is copied into each saved mission with its sha256. `setup` names an entry `<sensor_id>_cal` (`_cal_2`, … when that name is taken), and renames it along with its sensor. |
 | `recording` | none | `topics` may be a list or a single string. A topic selection or `--storage` given to `mission_record` replaces these for that recording. |
+| `export` | none | `upload_to`: where [`export --upload`](commands.md#export) and [`upload`](commands.md#upload) copy bundles, set with `setup --upload-to`. The rclone remote it names is set up per account with `rclone config`; it isn't stored here. |
 
 All required fields must be non-empty strings. A broken file is reported in
 plain language by `doctor` and in the harvest status. Missions recorded while

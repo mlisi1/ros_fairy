@@ -10,6 +10,7 @@ Each check yields {status, title, detail, hint}. Exit code is 1 if any check
 FAILs (WARN/SKIP do not fail), so it is usable in scripts and `--json`.
 """
 
+import getpass
 import os
 import shutil
 from datetime import datetime, timezone
@@ -524,6 +525,31 @@ def _check_docker() -> dict:
             "hint": ""}
 
 
+def _check_upload() -> dict:
+    from fairy.archive import upload
+    from fairy.harvest import robot_identity
+    try:
+        dest = robot_identity.harvest().get("upload_to")
+    except robot_identity.RobotIdentityError:
+        dest = None  # _check_identity reports it
+    if not dest:
+        return {"status": SKIP, "title": "No upload destination",
+                "detail": "exported bundles are kept on this computer",
+                "hint": "optional: `ros2 fairy setup --upload-to DEST` "
+                        "(an rclone remote) for `export --upload`"}
+    problem = upload.destination_problem(dest)
+    if problem:
+        # rclone's remotes belong to an account: another may have them.
+        return {"status": WARN, "title": f"Can't upload to {dest}",
+                "detail": f"{problem} (account {getpass.getuser()})",
+                "hint": "set the remote up with `rclone config` as the "
+                        "account that exports, or change it with "
+                        "`ros2 fairy setup --upload-to`"}
+    return {"status": OK, "title": "Upload destination set up",
+            "detail": f"`export --upload` copies bundles to {dest}",
+            "hint": ""}
+
+
 def _check_archive() -> dict:
     from fairy.archive import assembler
     broken = assembler.find_incomplete_crates()
@@ -588,7 +614,7 @@ _CHECKS = (_check_identity, _check_data_dir, _check_watchdog,
            _check_ros_environment, _check_service_env, _check_container_env,
            _check_service_harvest,
            _check_clock, _check_mcap, _check_harvest_tools, _check_disk,
-           _check_docker, _check_archive)
+           _check_docker, _check_upload, _check_archive)
 
 
 # What the service setup installs: before it, each would give advice for a

@@ -1,6 +1,7 @@
 """ros2 fairy setup's edit flags: change one part of the robot configuration.
 
-``--robot-name``, ``--add-sensor``, ``--storage`` and the rest change only
+``--robot-name``, ``--add-sensor``, ``--storage``, ``--upload-to`` and the
+rest change only
 what they name in ``robot_identity.yaml``, without the wizard: the result is
 validated, shown as a before/after diff, confirmed (or ``--yes``) and
 written through sudo like the rest of setup, keeping the previous file as
@@ -15,6 +16,8 @@ import copy
 import difflib
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -34,7 +37,7 @@ _FIELDS = {
     "contact_email": ("owner", "contact_email"),
 }
 EDIT_FLAGS = (*_FIELDS, "license", "add_sensor", "set_sensor",
-              "remove_sensor", "record_topics", "storage")
+              "remove_sensor", "record_topics", "storage", "upload_to")
 
 # The keys of --add-sensor / --set-sensor, and their names in the file.
 _SENSOR_KEYS = {"id": "sensor_id", "type": "type", "model": "make_model",
@@ -312,6 +315,25 @@ def apply(current: dict, args) -> dict:
                 recording["storage"] = storage
         if not recording:
             config.pop("recording")
+
+    upload_to = getattr(args, "upload_to", None)
+    if upload_to is not None:
+        upload_to = upload_to.strip()
+        section = _section(config, "export", dict)
+        if upload_to in ("", "none"):
+            section.pop("upload_to", None)
+        else:
+            from fairy.archive import upload
+            # Only a remote rclone doesn't know is refused: rclone may be
+            # installed and set up after this.
+            if upload.rclone() is not None and \
+                    upload.remote_name(upload_to) is not None:
+                problem = upload.destination_problem(upload_to)
+                if problem:
+                    raise EditError(f"--upload-to: {problem.rstrip('.')}")
+            section["upload_to"] = upload_to
+        if not section:
+            config.pop("export")
     return config
 
 
@@ -373,6 +395,8 @@ def show(console: Console) -> int:
     table.add_row("Records", ", ".join(rec["topics"]) if rec["topics"]
                   else "every topic")
     table.add_row("Storage", rec["storage"] or "rosbag2's default")
+    table.add_row("Uploads to", data["upload_to"] or "[dim]nowhere set "
+                  "(`--upload-to`)[/dim]")
     console.print(Panel(table, title=str(path), border_style="cyan"))
     console.print("[dim]Change it with flags, e.g. `ros2 fairy setup "
                   "--set-sensor gps0 topic=/gps/fix`; `ros2 fairy setup -h` "
@@ -393,6 +417,71 @@ def _unpublished(config: dict, before: dict) -> list[str]:
     from fairy.subcommands.setup import _live_topics
     live = _live_topics(Console(quiet=True))
     return [t for t in new if t not in live] if live else []
+
+
+def _as_root(command: list[str]) -> list[str]:
+    return command if os.geteuid() == 0 else ["sudo", *command]
+
+
+def _install_rclone(console: Console) -> bool:
+    """apt install rclone, refreshing the package lists if the first try
+    fails (as install.sh does). True once rclone is there."""
+    install = _as_root(["apt-get", "install", "-y", "rclone"])
+    if subprocess.run(install).returncode != 0:
+        console.print("[dim]Retrying after refreshing the package "
+                      "lists…[/dim]")
+        if subprocess.run(_as_root(["apt-get", "update"])).returncode == 0:
+            subprocess.run(install)
+    from fairy.archive import upload
+    if upload.rclone() is None:
+        console.print("[yellow]rclone couldn't be installed; install it "
+                      "with `sudo apt install rclone`.[/yellow]")
+        return False
+    return True
+
+
+def prepare_upload(args, console: Console) -> None:
+    """Before --upload-to is checked, in a terminal: offer to install
+    rclone, then to set the remote up with `rclone config`, handing the
+    terminal over to it. Without a terminal, or with --yes, nothing is
+    offered: an unknown remote is then refused by :func:`apply`."""
+    from fairy.archive import upload
+    dest = (getattr(args, "upload_to", None) or "").strip()
+    if dest in ("", "none") or getattr(args, "yes", False) or \
+            not sys.stdin.isatty():
+        return
+    if os.geteuid() == 0 and os.environ.get("SUDO_USER"):
+        # rclone's remotes belong to an account: root's aren't the user's.
+        console.print("[dim]Run setup without sudo to install and set up "
+                      "rclone for your own account.[/dim]")
+        return
+    if upload.rclone() is None:
+        if not confirm("rclone, which uploads the bundles, isn't installed. "
+                       "Install it now (sudo apt install rclone)?",
+                       default=True, console=console):
+            return
+        if not _install_rclone(console):
+            return
+    name = upload.remote_name(dest)
+    if name is None:
+        return
+    try:
+        if name in upload.remotes():
+            return
+    except upload.UploadError:
+        return
+    if not confirm(f"rclone has no remote called {name!r} yet. Set it up now "
+                   "with `rclone config`?", default=True, console=console):
+        return
+    console.print(
+        f"In rclone: choose [bold]n[/bold] (new remote), name it "
+        f"[bold]{name}[/bold], pick your storage and answer its questions, "
+        "then [bold]q[/bold] to come back here. For storage that logs in "
+        "through a web browser (Google Drive, OneDrive, Dropbox) on a robot "
+        "without one, answer [bold]n[/bold] to \"Use web browser\" and "
+        "follow rclone's `rclone authorize` instructions on a computer that "
+        "has one.")
+    subprocess.run([upload.rclone() or "rclone", "config"])
 
 
 def run(args, console: Console) -> int:
@@ -417,6 +506,7 @@ def run(args, console: Console) -> int:
         console.print(f"[red]{path} isn't a configuration (a YAML mapping). "
                       "Run `ros2 fairy setup` again.[/red]")
         return 1
+    prepare_upload(args, console)
     try:
         config = apply(current, args)
         robot_identity.validate(config)

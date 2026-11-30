@@ -313,3 +313,111 @@ def test_a_storage_rosbag2_lacks_changes_nothing(edit, identity_yaml,
     assert code == 1 and "no storage 'bogus' (it has mcap, sqlite3)" in out
     assert identity_yaml.read_text() == before
     assert edit("--storage", "sqlite3")[0] == 0
+
+
+def test_upload_destination(edit, identity_yaml, monkeypatch):
+    from fairy.archive import upload
+    monkeypatch.setattr(upload, "rclone", lambda: "/usr/bin/rclone")
+    monkeypatch.setattr(upload, "remotes", lambda: ["lab-nas"])
+    code, out = edit("--upload-to", "lab-nas:fairy/heron")
+    assert code == 0, out
+    assert _saved(identity_yaml)["export"] == {"upload_to":
+                                               "lab-nas:fairy/heron"}
+    code, out = edit("--upload-to", "typo:fairy")
+    assert code == 1 and "no remote called 'typo'" in out
+    assert _saved(identity_yaml)["export"]["upload_to"] == \
+        "lab-nas:fairy/heron"
+    code, out = edit("--upload-to", "none")
+    assert code == 0, out
+    assert "export" not in _saved(identity_yaml)
+
+
+def test_upload_destination_before_rclone_is_installed(edit, identity_yaml,
+                                                       monkeypatch):
+    from fairy.archive import upload
+    monkeypatch.setattr(upload, "rclone", lambda: None)
+    code, out = edit("--upload-to", "lab-nas:fairy")
+    assert code == 0, out
+    assert _saved(identity_yaml)["export"]["upload_to"] == "lab-nas:fairy"
+
+
+@pytest.fixture
+def at_terminal(monkeypatch):
+    """A terminal to answer in, as a sudoer (not root); returns the answers
+    given and the commands run."""
+    from rich.prompt import Confirm
+
+    from fairy.subcommands import setup_edit
+    monkeypatch.setattr(setup_edit.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(setup_edit.os, "geteuid", lambda: 1000)
+    asked: list[str] = []
+    answers: list[bool] = []
+
+    def ask(question, **kwargs):
+        asked.append(question)
+        return answers.pop(0)
+    monkeypatch.setattr(Confirm, "ask", ask)
+    return asked, answers
+
+
+def test_upload_to_offers_to_install_and_configure_rclone(
+        identity_yaml, monkeypatch, at_terminal):
+    from fairy.archive import upload
+    from fairy.subcommands import setup_edit
+    asked, answers = at_terminal
+    state = {"installed": False, "remotes": []}
+    ran: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        ran.append(command)
+        if command[-1] == "rclone":
+            state["installed"] = True
+        if command[-1] == "config":
+            state["remotes"] = ["lab-nas"]
+        return argparse.Namespace(returncode=0)
+    monkeypatch.setattr(setup_edit.subprocess, "run", fake_run)
+    monkeypatch.setattr(upload, "rclone", lambda: "/usr/bin/rclone"
+                        if state["installed"] else None)
+    monkeypatch.setattr(upload, "remotes", lambda: state["remotes"])
+    answers[:] = [True, True]
+    args = _args("--upload-to", "lab-nas:fairy")
+    console = Console(file=io.StringIO(), width=200)
+    setup_edit.prepare_upload(args, console)
+    assert ran == [["sudo", "apt-get", "install", "-y", "rclone"],
+                   ["/usr/bin/rclone", "config"]]
+    assert "isn't installed" in asked[0] and "'lab-nas'" in asked[1]
+    assert "name it lab-nas" in console.file.getvalue()
+    # The remote now exists: the edit goes through.
+    assert setup_edit.apply(_saved(identity_yaml), args)["export"] == \
+        {"upload_to": "lab-nas:fairy"}
+
+
+def test_upload_to_declined_or_unattended_runs_nothing(
+        identity_yaml, monkeypatch, at_terminal):
+    from fairy.archive import upload
+    from fairy.subcommands import setup_edit
+    asked, answers = at_terminal
+    monkeypatch.setattr(setup_edit.subprocess, "run",
+                        lambda *a, **k: pytest.fail("ran a command"))
+    monkeypatch.setattr(upload, "rclone", lambda: None)
+    console = Console(file=io.StringIO(), width=200)
+    answers[:] = [False]
+    setup_edit.prepare_upload(_args("--upload-to", "lab-nas:x"), console)
+    assert len(asked) == 1
+    setup_edit.prepare_upload(_args("--upload-to", "lab-nas:x", "--yes"),
+                              console)
+    setup_edit.prepare_upload(_args("--upload-to", "none"), console)
+    monkeypatch.setattr(setup_edit.sys.stdin, "isatty", lambda: False)
+    setup_edit.prepare_upload(_args("--upload-to", "lab-nas:x"), console)
+    assert len(asked) == 1
+
+
+def test_upload_to_under_sudo_leaves_rclone_alone(identity_yaml, monkeypatch,
+                                                  at_terminal):
+    from fairy.subcommands import setup_edit
+    asked, _ = at_terminal
+    monkeypatch.setattr(setup_edit.os, "geteuid", lambda: 0)
+    monkeypatch.setenv("SUDO_USER", "ana")
+    console = Console(file=io.StringIO(), width=200)
+    setup_edit.prepare_upload(_args("--upload-to", "lab-nas:x"), console)
+    assert not asked and "without sudo" in console.file.getvalue()

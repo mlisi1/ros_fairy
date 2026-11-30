@@ -4,6 +4,19 @@ Changelog for package fairy
 
 Unreleased
 ----------
+* Exported missions can go to cloud storage, through rclone (S3, Google
+  Drive, OneDrive, Nextcloud, SFTP, ...; set up once with ``rclone
+  config``, so fairy holds no credentials). ``export --upload`` copies each
+  bundle and its ``.sha256`` as soon as it's written; ``upload`` copies
+  bundles exported before (``upload --all``: those not uploaded yet).
+  ``--delete-local`` deletes the local bundle once rclone has compared the
+  copies. The destination is saved with ``setup --upload-to`` (new
+  ``export.upload_to`` in ``robot_identity.yaml``) or given each time;
+  in a terminal, ``setup --upload-to`` offers to install rclone and to run
+  ``rclone config`` for a remote it doesn't know yet.
+  The index records where each bundle went (DB version 6), ``prune``
+  records it in the mission (``bags_pruned.uploaded_to``), and ``doctor``
+  checks that rclone knows the remote.
 * ``export`` takes several missions at once (``export 3 2 1 -o
   /media/usb/``), in the order given; if one can't be found, nothing is
   exported.

@@ -207,6 +207,8 @@ ros2 fairy export --today -o /media/usb/
 ros2 fairy export 3 2 1 -o /media/usb/  # the last three missions
 ros2 fairy export --yesterday -o /media/usb/
 ros2 fairy export 1 --compress        # smaller: deflated .zip
+ros2 fairy export --today --upload    # …and copy them to the lab's storage
+ros2 fairy upload --all               # upload what was exported before
 ros2 fairy verify 1                   # is it intact?
 ros2 fairy diff                       # what changed between the last two missions?
 ```
@@ -222,6 +224,12 @@ checks the transfer and the contents in one step, without unpacking:
 `ros2 fairy verify <file>`. Without ROS F.A.I.R.y, `sha256sum -c
 <file>.sha256` checks the transfer. `export --all` exports every mission not
 yet exported.
+
+`--upload` copies each bundle to the lab's cloud storage as soon as it's
+written, and `upload` sends bundles exported earlier. An engineer sets the
+storage up once with `ros2 fairy setup --upload-to` ([how](commands.md#upload)).
+Add `--delete-local` to delete each local bundle once the uploaded copy is
+checked.
 
 ## When something goes wrong
 
@@ -322,7 +330,7 @@ prompts you to type a confirmation phrase, shown on screen.
 ### The disk is filling up: `prune`
 
 ```bash
-ros2 fairy export --all -o /media/usb/      # first, a copy (then upload it)
+ros2 fairy export --all -o /media/usb/ --upload   # first, a copy
 ros2 fairy prune --older-than 30 --dry-run
 ros2 fairy prune --older-than 30
 ```
@@ -331,7 +339,8 @@ Deletes the recordings of missions already exported, keeping everything
 else about them. Missions never exported are skipped, with the reason; you
 can also name missions (`ros2 fairy prune 3 4 5`). The bundle isn't
 checked, so you can upload it and delete it from the stick first, but
-keep the uploaded copy: it is now the only one of the recordings. It asks
+keep the uploaded copy: it is now the only one of the recordings. When
+fairy uploaded it, the mission records where it went. It asks
 your name, which is recorded in each mission, and your `sudo` password.
 
 ### The mission list looks wrong: `reindex`
@@ -358,6 +367,7 @@ source of truth; the list is only a cache.
 | see the oldest missions | `ros2 fairy list --reverse` |
 | send missions to someone | `ros2 fairy export <n> [<n>…] -o <folder>` |
 | send yesterday's missions | `ros2 fairy export --yesterday -o <folder>` |
+| send missions to the lab's storage | `ros2 fairy export <n> --upload`, or `ros2 fairy upload --all` |
 | check a mission is intact | `ros2 fairy verify <n>` |
 | check a bundle you were sent | `ros2 fairy verify <file>` |
 | see what hasn't been exported yet | `ros2 fairy list --not-exported` |

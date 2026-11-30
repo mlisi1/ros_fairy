@@ -281,7 +281,9 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
         comments = [w.plain_text for w in bag.health_warnings]
         if pruned is not None:
             copy = (f" The mission was exported as "
-                    f"{Path(pruned.bundle_path).name}."
+                    f"{Path(pruned.bundle_path).name}"
+                    + (f", uploaded to {pruned.uploaded_to}"
+                       if pruned.uploaded_to else "") + "."
                     if pruned.bundle_path else "")
             comments.append(
                 f"The recording's data files were removed from this crate "

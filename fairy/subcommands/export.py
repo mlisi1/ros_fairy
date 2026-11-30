@@ -8,6 +8,9 @@ with a top-level folder, uncompressed unless ``--compress`` is given, writes a
 refuses to clobber an existing file. The crate's own per-file checksums still
 let the recipient run ``ros2 fairy verify`` after unpacking.
 
+``--upload`` then copies each bundle to cloud storage with rclone (see
+``ros2 fairy upload``), as soon as it's written.
+
 Read-only with respect to the archive and index.
 """
 
@@ -215,8 +218,8 @@ def _export_one(crate: Path, output_arg: str | None, fmt: str,
     pruned = record.provenance.bags_pruned
     if pruned is not None:
         # A bundle without recordings could pass for a full copy later.
-        copy = f" A copy is in {pruned.bundle_path}." \
-            if pruned.bundle_path else ""
+        where = pruned.uploaded_to or pruned.bundle_path
+        copy = f" A copy is in {where}." if where else ""
         return {"mission_id": record.identity.mission_id, "source": str(crate),
                 "ok": False,
                 "error": f"{record.identity.mission_id}: its recordings were "
@@ -305,8 +308,24 @@ def _print_result(result: dict, console: Console) -> None:
                   "run `ros2 fairy verify` after unpacking.[/dim]")
 
 
+def _upload(result: dict, dest: str | None, delete_local: bool,
+            console: Console, quiet: bool) -> bool:
+    """With --upload, copy a freshly written bundle; the outcome goes in
+    ``result["upload"]``. False when the upload failed."""
+    if dest is None or not result["ok"]:
+        return True
+    from fairy.subcommands import upload
+    sent = upload.send(result["mission_id"], Path(result["bundle"]), dest,
+                       delete_local, console)
+    result["upload"] = sent
+    if not quiet:
+        console.print(upload.describe(sent))
+    return sent["ok"]
+
+
 def _run_batch(args, console: Console, candidates: list[dict], what: str,
-               fmt: str, compression: str, named: bool = False) -> int:
+               fmt: str, compression: str, named: bool = False,
+               dest: str | None = None) -> int:
     """Shared body of the batch exports: check disk space, confirm, export
     each. Missions the operator named one by one keep their order and
     aren't confirmed (only a disk-space shortfall is); the --all, --today
@@ -344,13 +363,18 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
     if not as_json:
         console.print(f"{len(candidates)} mission(s) to export"
                       f"{' ' + what if what else ''}, "
-                      f"~{human_size(total_bytes)} total.")
+                      f"~{human_size(total_bytes)} total"
+                      + (f", then upload to {dest}." if dest else "."))
 
+    delete_local = getattr(args, "delete_local", False)
+    # Each bundle is gone once uploaded: only the largest needs room.
+    needed = max(r["size_bytes"] for r in candidates) if delete_local \
+        else total_bytes
     free = shutil.disk_usage(out_dir).free
-    if free < total_bytes:
+    if free < needed:
         proceed = confirm(
             f"Only {human_size(free)} free at {out_dir}, but this needs "
-            f"about {human_size(total_bytes)}. Continue anyway?",
+            f"about {human_size(needed)}. Continue anyway?",
             default=False, console=console, assume_yes=yes)
         if not proceed:
             return 0
@@ -365,6 +389,7 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
 
     force = getattr(args, "force", False)
     results = []
+    upload_failed = 0
     for row in candidates:
         result = _export_one(Path(row["archive_path"]), output_arg, fmt,
                              compression, force, console, quiet=as_json)
@@ -376,15 +401,22 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
             else:
                 console.print(f"[red]Failed[/red] {row['mission_id']}: "
                               f"{result['error']}")
+        if not _upload(result, dest, delete_local, console, as_json):
+            upload_failed += 1
 
     ok_count = sum(1 for r in results if r["ok"])
     if as_json:
-        print_json({"exported": ok_count, "failed": len(results) - ok_count,
-                    "results": results})
+        summary = {"exported": ok_count, "failed": len(results) - ok_count}
+        if dest:
+            summary.update(uploaded=ok_count - upload_failed,
+                           upload_failed=upload_failed)
+        print_json({**summary, "results": results})
     else:
+        uploads = (f"; {ok_count - upload_failed} uploaded, {upload_failed} "
+                   "upload(s) failed") if dest else ""
         console.print(f"Done: {ok_count} exported, "
-                      f"{len(results) - ok_count} failed.")
-    return 0 if ok_count == len(results) else 1
+                      f"{len(results) - ok_count} failed{uploads}.")
+    return 0 if ok_count == len(results) and not upload_failed else 1
 
 
 def _named_candidates(identifiers: list[str]) -> list[dict]:
@@ -453,13 +485,27 @@ def run(args, console: Console | None = None) -> int:
         return fail("--exclude only applies with --all, --today or "
                     "--yesterday.")
 
+    upload_to = getattr(args, "upload_to", None)
+    wants_upload = getattr(args, "upload", False) or upload_to is not None
+    if getattr(args, "delete_local", False) and not wants_upload:
+        return fail("--delete-local only applies with --upload.")
+    dest = None
+    if wants_upload:
+        # Before anything is exported: rclone and the remote are there.
+        from fairy.archive.upload import UploadError
+        from fairy.subcommands.upload import destination
+        try:
+            dest = destination(upload_to)
+        except UploadError as exc:
+            return fail(f"{exc} Nothing was exported.")
+
     if several:
         try:
             candidates = _named_candidates(missions)
         except locate.LocateError as exc:
             return fail(f"{exc} Nothing was exported.")
         return _run_batch(args, console, candidates, "", fmt, compression,
-                          named=True)
+                          named=True, dest=dest)
 
     if selection:
         try:
@@ -482,7 +528,7 @@ def run(args, console: Console | None = None) -> int:
             what = "recorded yesterday" if yesterday_mode else \
                 "recorded today"
         return _run_batch(args, console, candidates, what, fmt,
-                          compression)
+                          compression, dest=dest)
 
     try:
         crate = locate.resolve_archive(missions[0] if missions else "1")
@@ -498,11 +544,15 @@ def run(args, console: Console | None = None) -> int:
         console.print(f"[red]{result['error']}[/red]")
         return 1
 
-    if as_json:
-        print_json(result)
-    else:
+    if not as_json:
         _print_result(result, console)
-    return 0
+    uploaded = _upload(result, dest, getattr(args, "delete_local", False),
+                       console, as_json)
+    if as_json:
+        if not uploaded:
+            return json_error(result["upload"]["error"], result=result)
+        print_json(result)
+    return 0 if uploaded else 1
 
 
 class ExportVerb(VerbExtension):
@@ -549,6 +599,18 @@ class ExportVerb(VerbExtension):
         parser.add_argument(
             "--force", action="store_true",
             help="overwrite output files that already exist")
+        parser.add_argument(
+            "--upload", action="store_true",
+            help="copy each bundle to cloud storage once it's written, with "
+                 "rclone, to the destination saved with `setup --upload-to`")
+        parser.add_argument(
+            "--upload-to", metavar="DEST",
+            help="like --upload, to this rclone destination (e.g. "
+                 "lab-nas:fairy/heron)")
+        parser.add_argument(
+            "--delete-local", action="store_true",
+            help="with --upload: delete each local bundle once rclone has "
+                 "compared it with the uploaded copy")
         parser.add_argument(
             "--yes", "-y", action="store_true",
             help="export --all/--today/--yesterday without asking "

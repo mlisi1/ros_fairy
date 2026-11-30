@@ -42,7 +42,8 @@ fairy/
 ├── manifest/                pydantic schema, record builder, validator, quality grading
 ├── archive/                 crash-safe assembler, RO-Crate writer, SQLite index,
 │                            identifier lookup, duplicate detection, briefing edits,
-│                            reading exported bundles (for verify)
+│                            reading exported bundles (for verify), pruning,
+│                            uploading bundles with rclone
 ├── ui/                      rich rendering: briefing, review, status, diff
 ├── utils/                   paths (and paths.yaml), atomic file IO, ROS env
 │                            handling, clock, bag readers, topic health, bag

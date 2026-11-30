@@ -166,9 +166,13 @@ calibration file, what `mission_record` records), use `setup`'s flags:
 ros2 fairy setup --show                                   # what is set now
 ros2 fairy setup --set-sensor gps0 calibration=/opt/cal/gps0_2026.yaml
 ros2 fairy setup --add-sensor id=imu0,type=imu,model="Xsens MTi-630",topic=/imu
+ros2 fairy setup --upload-to lab-nas:fairy/heron          # where exports are uploaded
 ```
 
-Each shows the change as a diff and asks before writing it. The previous file
+Each shows the change as a diff and asks before writing it. `--upload-to`
+(optional) first offers to install rclone and set up the storage
+([`upload`](commands.md#upload)); run it without `sudo`, as the account
+that exports. The previous file
 is kept. The flags are listed in
 [`setup`](commands.md#changing-one-part-of-the-configuration). Saved missions
 keep the configuration they were recorded with.

@@ -97,8 +97,9 @@ no `before`, and earlier entries of the same fields are blanked: their
 
 `provenance.bags_pruned` is set when [`prune`](commands.md#prune) deleted the
 recordings' data files: `at`, `account` (the one behind `sudo`), `by` (the
-person's name), `exported_at`, `bundle_path` and `bundle_sha256` (the
-export it was pruned on, from the export record), `files` (the
+person's name), `exported_at`, `bundle_path`, `bundle_sha256` and
+`uploaded_to` (the export it was pruned on, from the export record;
+`uploaded_to` is `null` unless the bundle was [uploaded](commands.md#upload)), `files` (the
 crate-relative paths deleted) and `freed_bytes`. `bundle_verified` and
 `forced` are `false` and empty: only records pruned by a development
 version, which read the bundle and had a `--force`, may say otherwise. The
@@ -194,7 +195,8 @@ Only one save runs at a time per robot (a lock in `.staging/`).
   versions, quality, notes;
 - `mission_bags`: a content fingerprint per recording, used to spot the same
   recording saved twice;
-- `exports`: when each mission was last exported, and where.
+- `exports`: when each mission was last exported, and where; when and
+  where that bundle was uploaded (version 6).
 
 `ros2 fairy reindex` rebuilds it from the `mission_record.json` files (keeping
 the export history).

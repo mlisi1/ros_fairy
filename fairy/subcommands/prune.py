@@ -104,6 +104,8 @@ def _exported(p: pruning.Plan) -> str:
         pass
     name = Path(export["bundle_path"]).name if export.get("bundle_path") \
         else "?"
+    if export.get("uploaded_to"):
+        return f"{when}  {name}, uploaded to {export['uploaded_to']}"
     return f"{when}  {name}"
 
 
@@ -132,6 +134,7 @@ def _plan_json(p: pruning.Plan) -> dict:
             "bytes": p.size, "files": p.files,
             "exported_at": export.get("exported_at"),
             "bundle": export.get("bundle_path"),
+            "uploaded_to": export.get("uploaded_to"),
             "problems": p.problems, "finishing": p.finishing,
             "nothing_to_do": p.nothing_to_do}
 

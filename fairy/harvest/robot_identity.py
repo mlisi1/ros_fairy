@@ -24,6 +24,9 @@ The yaml is written once by ``ros2 fairy setup``. Expected structure:
     recording:                      # optional
       topics: [/fix, /depth]        # optional, default: record all
       storage: mcap                 # optional, default: rosbag2 default
+    export:                         # optional
+      upload_to: lab-nas:fairy/heron  # an rclone destination, for
+                                      # `export --upload` and `upload`
 """
 
 from typing import Any
@@ -89,6 +92,7 @@ def harvest() -> dict[str, Any]:
         calibrations: [{name, source_path, format}]
         recording: {topics: list[str] | None, storage: str | None}
         default_license: str | None
+        upload_to: str | None
     """
     path = paths.robot_identity_path()
     if not path.is_file():
@@ -159,6 +163,11 @@ def validate(raw: Any) -> dict[str, Any]:
     if storage is not None and not isinstance(storage, str):
         raise RobotIdentityError("'recording.storage' must be a name such as "
                                  "mcap or sqlite3")
+    upload_to = _mapping(raw.get("export"), "export").get("upload_to")
+    if upload_to is not None and (not isinstance(upload_to, str)
+                                  or not upload_to.strip()):
+        raise RobotIdentityError("'export.upload_to' must be an rclone "
+                                 "destination such as lab-nas:fairy")
     return {
         "robot": {
             "name": robot["name"],
@@ -171,4 +180,5 @@ def validate(raw: Any) -> dict[str, Any]:
         "calibrations": calibrations,
         "recording": {"topics": topics, "storage": storage},
         "default_license": owner.get("default_license"),
+        "upload_to": upload_to.strip() if upload_to else None,
     }
