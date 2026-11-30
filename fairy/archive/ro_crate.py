@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from fairy.archive.upload import where
 from fairy.manifest.schema import MissionRecord
 
 ROS_FAIRY_ID = "https://github.com/mlisi1/ros_fairy"
@@ -282,7 +283,7 @@ def build(record: MissionRecord, extra_files: list[dict] | None = None,
         if pruned is not None:
             copy = (f" The mission was exported as "
                     f"{Path(pruned.bundle_path).name}"
-                    + (f", uploaded to {pruned.uploaded_to}"
+                    + (f", uploaded to {where(pruned.uploaded_to, pruned.uploaded_how)}"
                        if pruned.uploaded_to else "") + "."
                     if pruned.bundle_path else "")
             comments.append(

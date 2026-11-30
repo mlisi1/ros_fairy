@@ -16,7 +16,10 @@ Unreleased
   ``rclone config`` for a remote it doesn't know yet.
   The index records where each bundle went (DB version 6), ``prune``
   records it in the mission (``bags_pruned.uploaded_to``), and ``doctor``
-  checks that rclone knows the remote.
+  checks that rclone knows the remote. ``upload --mark-only`` records
+  missions uploaded some other way (by hand), copying and checking
+  nothing. ``list`` shows ✓↑ under Exp for uploaded missions and filters
+  them (``--uploaded``, ``--not-uploaded``).
 * ``export`` takes several missions at once (``export 3 2 1 -o
   /media/usb/``), in the order given; if one can't be found, nothing is
   exported.

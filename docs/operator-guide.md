@@ -209,6 +209,7 @@ ros2 fairy export --yesterday -o /media/usb/
 ros2 fairy export 1 --compress        # smaller: deflated .zip
 ros2 fairy export --today --upload    # …and copy them to the lab's storage
 ros2 fairy upload --all               # upload what was exported before
+ros2 fairy list --exported --not-uploaded   # exported, not uploaded yet
 ros2 fairy verify 1                   # is it intact?
 ros2 fairy diff                       # what changed between the last two missions?
 ```
@@ -229,7 +230,9 @@ yet exported.
 written, and `upload` sends bundles exported earlier. An engineer sets the
 storage up once with `ros2 fairy setup --upload-to` ([how](commands.md#upload)).
 Add `--delete-local` to delete each local bundle once the uploaded copy is
-checked.
+checked. `list` shows ✓↑ under **Exp** for uploaded missions. Missions you
+uploaded yourself can be recorded with `ros2 fairy upload <n>… --mark-only
+--to "where"` ([more](commands.md#missions-uploaded-some-other-way)).
 
 ## When something goes wrong
 
@@ -368,6 +371,7 @@ source of truth; the list is only a cache.
 | send missions to someone | `ros2 fairy export <n> [<n>…] -o <folder>` |
 | send yesterday's missions | `ros2 fairy export --yesterday -o <folder>` |
 | send missions to the lab's storage | `ros2 fairy export <n> --upload`, or `ros2 fairy upload --all` |
+| record missions you uploaded yourself | `ros2 fairy upload <n> [<n>…] --mark-only --to "<where>"` |
 | check a mission is intact | `ros2 fairy verify <n>` |
 | check a bundle you were sent | `ros2 fairy verify <file>` |
 | see what hasn't been exported yet | `ros2 fairy list --not-exported` |

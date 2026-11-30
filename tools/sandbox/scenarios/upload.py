@@ -150,5 +150,35 @@ code, _, out = fairy(f"verify {later}")
 expect(code == 0 and "uploaded to" in out and "cloud:fairy/heron/" in out,
        out)
 
+step("--mark-only: a mission uploaded by hand")
+record_mission(goal="Upload: by hand", seconds=4)
+by_hand = json.loads(sh("ana", "ros2 fairy list --limit 1 --json",
+                        quiet=True).stdout)["missions"][0]["mission_id"]
+code, _, out = fairy(f"upload {by_hand} --mark-only --to 'lab NAS'")
+expect(code == 1 and "never exported" in out, out)
+fairy(f"export {by_hand} -o {USB}/")
+waiting = json.loads(sh("ana", "ros2 fairy list --exported --not-uploaded "
+                               "--json", quiet=True).stdout)["missions"]
+expect([m["mission_id"] for m in waiting] == [by_hand],
+       f"list --exported --not-uploaded: {waiting}")
+sh("ana", f"rm {USB}/*", quiet=True)  # copied by hand, then deleted
+code, data, _ = fairy(f"upload {by_hand} --mark-only --to 'lab NAS' --json")
+expect(code == 0 and data.get("marked") == 1, f"exit {code}: {data}")
+row = next(m for m in json.loads(sh("ana", "ros2 fairy list --json",
+                                    quiet=True).stdout)["missions"]
+           if m["mission_id"] == by_hand)
+expect(row["export"]["uploaded_how"] == "marked" and
+       row["export"]["uploaded_to"] == "lab NAS", f"{row['export']}")
+screen = sh("ana", "ros2 fairy list", quiet=True).stdout
+line = next(x for x in screen.splitlines() if by_hand in x)
+expect("✓↑" in line, f"list shows ✓↑: {line}")
+waiting = json.loads(sh("ana", "ros2 fairy list --exported --not-uploaded "
+                               "--json", quiet=True).stdout)["missions"]
+expect(waiting == [], "nothing waiting to be uploaded")
+code, data, _ = fairy(f"prune {by_hand} --by 'Ana Rossi' --yes --json")
+expect(code == 0 and data.get("pruned") == 1, f"exit {code}: {data}")
+code, _, out = fairy(f"verify {by_hand}")
+expect(code == 0 and "lab NAS (marked by hand)" in out, out)
+
 sh("ana", "ros2 fairy setup --upload-to none --yes", quiet=True)
 sys.exit(finish())

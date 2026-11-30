@@ -189,7 +189,9 @@ command into a terminator window with `xdotool`, using the profile in
 `terminator.config` (the docs' code-block colours). Between the last two
 missions it adds an IMU and changes a parameter of `base_controller.py` (a
 stand-in node: the talkers have no parameters), so `diff` has something to
-show. The PNGs are copied to `docs/assets/screenshots/`, one per command
+show. Before `list`, it exports three missions and uploads two of them to
+an rclone remote that is a local folder (`upload.png`), so **Exp** shows
+both marks. The PNGs are copied to `docs/assets/screenshots/`, one per command
 (`doctor.png`, `list.png`, …). Look at each one before committing: the output
 is real, so a change in a command's output shows up there. Commit your changes
 first, or `doctor` and `verify` show the version as `-dirty`.

@@ -105,7 +105,9 @@ def _exported(p: pruning.Plan) -> str:
     name = Path(export["bundle_path"]).name if export.get("bundle_path") \
         else "?"
     if export.get("uploaded_to"):
-        return f"{when}  {name}, uploaded to {export['uploaded_to']}"
+        from fairy.archive.upload import where
+        return (f"{when}  {name}, uploaded to "
+                f"{where(export['uploaded_to'], export.get('uploaded_how'))}")
     return f"{when}  {name}"
 
 
@@ -135,6 +137,7 @@ def _plan_json(p: pruning.Plan) -> dict:
             "exported_at": export.get("exported_at"),
             "bundle": export.get("bundle_path"),
             "uploaded_to": export.get("uploaded_to"),
+            "uploaded_how": export.get("uploaded_how"),
             "problems": p.problems, "finishing": p.finishing,
             "nothing_to_do": p.nothing_to_do}
 

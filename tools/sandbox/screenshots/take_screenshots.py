@@ -41,7 +41,7 @@ BACKGROUND = "#26303D"
 PAD = 18  # pixels of background around the text
 PROMPT = "ana@robot:~$ "
 PACKAGES = ["xvfb", "terminator", "xdotool", "imagemagick", "pngquant",
-            "fonts-jetbrains-mono", "dbus-x11"]
+            "fonts-jetbrains-mono", "dbus-x11", "rclone"]
 
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)"
                   r"|\x1b[()][0-9A-B]|\r")
@@ -375,7 +375,16 @@ def main() -> int:
     mission("ben", operator="Ben", goal="Survey the north pier with the IMU",
             location="North pier", environment="marine")
 
+    step("uploads: the lab's storage (a local folder, for the shots)")
+    sh(USER, "mkdir -p ~/lab-nas && rclone config create lab-nas alias "
+             "remote=/home/ana/lab-nas >/dev/null")
+    sh(USER, "ros2 fairy setup --upload-to lab-nas:scout-02 --yes")
+    sh(USER, "ros2 fairy export 5 -o ~/exports/")  # exported, not uploaded
+    shoot("upload", "ros2 fairy export 4 3 -o ~/exports/ --upload "
+                    "--delete-local", rows=24)
+
     # The table is laid out for 120 columns; at 100 it squeezes the goals.
+    # Exp: ✓ for the export kept here, ✓↑ for the two uploaded.
     shoot("list", "ros2 fairy list", cols=120)
     shoot("diff", "ros2 fairy diff", rows=80)
     shoot("verify", "ros2 fairy verify")

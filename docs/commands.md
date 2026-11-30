@@ -494,10 +494,11 @@ against them.
 ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
                 [--until YYYY-MM-DD] [--quality {ok,degraded,poor}]
                 [--search WORDS] [--exported | --not-exported]
-                [--pruned | --not-pruned] [--limit N | --all] [--reverse] [--path] [--json] [--debug]
+                [--pruned | --not-pruned] [--uploaded | --not-uploaded]
+                [--limit N | --all] [--reverse] [--path] [--json] [--debug]
 ```
 
-![ros2 fairy list showing five saved missions by Ana, Cleo and Ben, newest last](assets/screenshots/list.png)
+![ros2 fairy list showing five saved missions by Ana, Cleo and Ben, newest last; under Exp, a ✓ on the oldest (exported) and ✓↑ on the next two (exported and uploaded)](assets/screenshots/list.png)
 
 | Option | |
 | --- | --- |
@@ -507,18 +508,21 @@ ros2 fairy list [--operator NAME] [--location PLACE] [--since YYYY-MM-DD]
 | `--search WORDS` | Only missions whose goal or notes contain every word, in any order. Case and accents are ignored (`citta` finds "Città"); quote a phrase to keep it together: `--search '"north pier" sonar'`. |
 | `--exported`, `--not-exported` | Only missions exported at least once, or never (what `export --all` would export). |
 | `--pruned`, `--not-pruned` | Only missions whose recordings were [pruned](#prune), or those that still have them. |
+| `--uploaded`, `--not-uploaded` | Only missions whose export was [uploaded](#upload) (or marked uploaded), or those not. `--exported --not-uploaded`: exported, waiting to be uploaded. |
 | `--limit N` | Show the latest N (default 20; at least 1). |
 | `--all` | Show every mission. |
 | `--reverse`, `-r` | The oldest missions instead of the latest, printed newest first, so the oldest is last, right above the prompt. With `--json`, oldest first. |
 | `--path` | Add the archive folder column. |
 
 Columns: date, mission ID, goal, location, operator, duration, size, warnings,
-data quality, and a ✓ under **Exp** once the mission has been exported. The
+data quality, and under **Exp** a ✓ once the mission has been exported, ✓↑
+once that export was also uploaded (or marked uploaded). The
 newest mission is last (with `--reverse`, the oldest). Filters combine: every one must match. `--json` prints
 `{"missions": [...], "total": N, "shown": M}`; each mission carries the index
 columns, `notes` included, and `export`: `null`, or the last export's
-`exported_at`, `bundle_path`, `format`, `sha256`, and `uploaded_at` and
-`uploaded_to` (`null` until it's [uploaded](#upload)).
+`exported_at`, `bundle_path`, `format`, `sha256`, and `uploaded_at`,
+`uploaded_to` and `uploaded_how` (`rclone`, or `marked` for
+`upload --mark-only`; all `null` until it's [uploaded](#upload)).
 
 An export stays marked after the bundle is moved or deleted (sending it
 somewhere is the point). It is forgotten when the bundle no longer matches the
@@ -649,8 +653,8 @@ bundle where it was written, still exported, and makes the exit 1.
 ## upload
 
 ```
-ros2 fairy upload [MISSION... | --all] [--to DEST] [--delete-local]
-                  [--yes] [--json] [--debug]
+ros2 fairy upload [MISSION... | --all] [--to DEST]
+                  [--delete-local | --mark-only] [--yes] [--json] [--debug]
 ```
 
 Copies exported bundles to cloud storage with
@@ -664,6 +668,8 @@ command does it all:
 ros2 fairy setup --upload-to lab-nas:fairy/heron
 ros2 fairy export --today -o ~/exports/ --upload --delete-local
 ```
+
+![ros2 fairy export of two missions with --upload --delete-local: each is exported, then uploaded to lab-nas:scout-02, its local bundle deleted after the copy was checked by hash](assets/screenshots/upload.png)
 
 When rclone isn't installed, `setup --upload-to` offers to install it
 (`sudo apt install rclone`). When it has no remote by that name, it offers
@@ -683,6 +689,7 @@ command instead, if you prefer not to save one.
 | `--all` | Every exported mission not uploaded yet whose bundle is still here. |
 | `--to DEST` | An rclone destination: `remote:`, `remote:folder`, or a local folder (a mounted disk). Default: the one saved with `setup --upload-to`. |
 | `--delete-local` | Delete each local bundle once rclone has compared it with the uploaded copy. |
+| `--mark-only` | Record the missions as uploaded without copying anything (see below). |
 | `--yes`, `-y` | Don't ask before `--all`. Implied by `--json`. |
 
 Each bundle goes into the destination with its `.sha256` file, under the
@@ -698,6 +705,23 @@ and [`prune`](#prune) records it in the mission. Exporting the mission again
 forgets it: the new bundle hasn't been uploaded. [`doctor`](#doctor) checks
 that rclone is installed and knows the saved destination's remote, for the
 account that runs it. Exit 1 if any upload failed.
+
+### Missions uploaded some other way
+
+```bash
+ros2 fairy upload 12 11 10 --mark-only --to "onedrive:Missions"
+ros2 fairy upload --all --mark-only --to "lab NAS, copied by hand"
+```
+
+`--mark-only` records exported missions as uploaded without copying or
+checking anything, for bundles uploaded by hand (for example, before fairy
+could). `--to` is then any text saying where; without it, the destination
+saved with `setup --upload-to`. The bundle doesn't have to be here any more.
+A mission never exported is refused: there's no bundle to have uploaded.
+With `--all`, every exported mission not uploaded yet is marked, after a
+confirmation. Marked missions show ✓↑ in `list`, `upload --all` leaves them
+alone, and a later [`prune`](#prune) records the place, followed by
+"(marked by hand)".
 
 ## repair
 

@@ -348,3 +348,107 @@ def test_rclone_errors_without_its_log_prefix():
     assert uploading._last_line("2026/11/30 09:38:57 Failed to create "
                                 "file system") == \
         "Failed to create file system"
+
+
+def _mission_id(crate) -> str:
+    return json.loads((crate / "mission_record.json").read_text()
+                      )["identity"]["mission_id"]
+
+
+def test_mark_only_records_without_copying(fairy_dirs, tmp_path,
+                                           monkeypatch):
+    monkeypatch.setenv("PATH", "/nonexistent")  # no rclone needed
+    crate = _make_archive(fairy_dirs)
+    assert _export(str(crate), "-o", f"{tmp_path}/")[0] == 0
+    (tmp_path / f"{crate.name}.zip").unlink()  # uploaded by hand, deleted
+    code, out = _upload(str(crate), "--mark-only", "--to", "lab NAS")
+    assert code == 0, out
+    assert "Marked" in out and "Nothing is copied or checked" in out
+    record = index.export_record(_mission_id(crate))
+    assert record["uploaded_to"] == "lab NAS"
+    assert record["uploaded_how"] == "marked"
+
+
+def test_mark_only_refuses_what_wasnt_exported(fairy_dirs, tmp_path):
+    a = _make_archive(fairy_dirs, created_at="2026-11-01T10:00:00+00:00")
+    b = _make_archive(fairy_dirs, created_at="2026-11-02T10:00:00+00:00")
+    assert _export(str(a), "-o", f"{tmp_path}/")[0] == 0
+    code, out = _upload(str(a), str(b), "--mark-only", "--to", "x")
+    assert code == 1 and "never exported" in out
+    assert "Nothing was marked" in out
+    assert index.export_record(_mission_id(a))["uploaded_to"] is None
+
+
+@pytest.mark.parametrize("argv, says", [
+    (["--mark-only"], "Say where they were uploaded"),
+    (["--mark-only", "--to", "x", "--delete-local"], "can't be used with"),
+])
+def test_mark_only_wrong_uses(fairy_dirs, tmp_path, argv, says):
+    crate = _make_archive(fairy_dirs)
+    assert _export(str(crate), "-o", f"{tmp_path}/")[0] == 0
+    code, out = _upload(str(crate), *argv)
+    assert code == 1 and says in out
+
+
+def test_mark_only_all_then_nothing_to_upload(identity_yaml, fairy_dirs,
+                                              cloud, tmp_path):
+    _save_destination(fairy_dirs, "cloud:fairy")
+    a = _make_archive(fairy_dirs, created_at="2026-11-01T10:00:00+00:00")
+    b = _make_archive(fairy_dirs, created_at="2026-11-02T10:00:00+00:00")
+    c = _make_archive(fairy_dirs, created_at="2026-11-03T10:00:00+00:00")
+    assert _export(str(a), str(b), "-o", f"{tmp_path}/")[0] == 0
+    code, out = _upload("--all", "--mark-only", "--yes")
+    assert code == 0, out
+    for crate in (a, b):
+        record = index.export_record(_mission_id(crate))
+        assert record["uploaded_to"] == "cloud:fairy"  # the saved one
+        assert record["uploaded_how"] == "marked"
+    assert index.export_record(_mission_id(c)) is None
+    assert _upload("--all", "--yes")[1].endswith("Nothing to upload.")
+    assert not (cloud / "cloud").exists()
+
+
+def test_list_shows_and_filters_uploads(fairy_dirs, cloud, tmp_path):
+    from fairy.subcommands import list_missions
+    a = _make_archive(fairy_dirs, created_at="2026-11-01T10:00:00+00:00")
+    b = _make_archive(fairy_dirs, created_at="2026-11-02T10:00:00+00:00")
+    c = _make_archive(fairy_dirs, created_at="2026-11-03T10:00:00+00:00")
+    assert _export(str(a), "-o", f"{tmp_path}/", "--upload-to",
+                   "cloud:")[0] == 0
+    assert _export(str(b), "-o", f"{tmp_path}/")[0] == 0
+
+    def listed(*argv: str) -> list[str]:
+        rows, _ = index.query(**{k: v for k, v in vars(_parse(
+            list_missions.ListVerb(), *argv)).items()
+            if k in ("exported", "uploaded")}, limit=None)
+        return sorted(r["mission_id"] for r in rows)
+    assert listed("--uploaded") == [_mission_id(a)]
+    assert listed("--not-uploaded") == sorted([_mission_id(b),
+                                               _mission_id(c)])
+    assert listed("--exported", "--not-uploaded") == [_mission_id(b)]
+
+    console = _console()
+    args = _parse(list_missions.ListVerb())
+    assert list_missions.run(args, console=console) == 0
+    lines = console.file.getvalue().splitlines()
+    line_a = next(line for line in lines if _mission_id(a) in line)
+    line_b = next(line for line in lines if _mission_id(b) in line)
+    assert "✓↑" in line_a
+    assert "✓" in line_b and "✓↑" not in line_b
+
+
+def test_a_marked_upload_says_so_when_pruned(fairy_dirs, tmp_path, capsys):
+    crate = _make_archive(fairy_dirs)
+    assert _export(str(crate), "-o", f"{tmp_path}/")[0] == 0
+    assert _upload(str(crate), "--mark-only", "--to", "onedrive:M")[0] == 0
+    args = argparse.Namespace(mission=[str(crate)], older_than=None,
+                              dry_run=False, by="Ana Rossi", yes=True,
+                              json=True)
+    assert prune.run(args, console=_console()) == 0
+    capsys.readouterr()
+    pruned = json.loads((crate / "mission_record.json").read_text()
+                        )["provenance"]["bags_pruned"]
+    assert pruned["uploaded_to"] == "onedrive:M"
+    assert pruned["uploaded_how"] == "marked"
+    assert "uploaded to onedrive:M (marked by hand)" in \
+        (crate / "README.md").read_text()

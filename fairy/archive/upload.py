@@ -45,6 +45,15 @@ class Uploaded:
     local_deleted: bool = False
 
 
+def where(uploaded_to: str | None, how: str | None) -> str:
+    """Where a bundle was uploaded, in words: "lab-nas:x/m.zip", or
+    "lab NAS (marked by hand)" when it was only marked."""
+    if not uploaded_to:
+        return ""
+    return f"{uploaded_to} (marked by hand)" if how == "marked" \
+        else uploaded_to
+
+
 def rclone() -> str | None:
     return shutil.which("rclone")
 

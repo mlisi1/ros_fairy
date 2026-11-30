@@ -37,6 +37,7 @@ from typing import Any
 
 from fairy import build_info
 from fairy.archive import index, ro_crate
+from fairy.archive.upload import where
 from fairy.manifest.schema import (
     FOREIGN_SOURCES,
     MissionRecord,
@@ -198,7 +199,8 @@ def _render_readme(record: MissionRecord, warnings: list[str]) -> str:
     if pruned is not None:
         copy = (f"; the mission was exported as "
                 f"{Path(pruned.bundle_path).name}"
-                + (f", uploaded to {pruned.uploaded_to}"
+                + (f", uploaded to "
+                   f"{where(pruned.uploaded_to, pruned.uploaded_how)}"
                    if pruned.uploaded_to else "")
                 if pruned.bundle_path else "")
         lines.append(

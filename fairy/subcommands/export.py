@@ -218,8 +218,10 @@ def _export_one(crate: Path, output_arg: str | None, fmt: str,
     pruned = record.provenance.bags_pruned
     if pruned is not None:
         # A bundle without recordings could pass for a full copy later.
-        where = pruned.uploaded_to or pruned.bundle_path
-        copy = f" A copy is in {where}." if where else ""
+        from fairy.archive.upload import where
+        place = where(pruned.uploaded_to, pruned.uploaded_how) or \
+            pruned.bundle_path
+        copy = f" A copy is in {place}." if place else ""
         return {"mission_id": record.identity.mission_id, "source": str(crate),
                 "ok": False,
                 "error": f"{record.identity.mission_id}: its recordings were "
@@ -319,7 +321,7 @@ def _upload(result: dict, dest: str | None, delete_local: bool,
                        delete_local, console)
     result["upload"] = sent
     if not quiet:
-        console.print(upload.describe(sent))
+        console.print(upload.describe(sent), highlight=False)
     return sent["ok"]
 
 
@@ -364,7 +366,8 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
         console.print(f"{len(candidates)} mission(s) to export"
                       f"{' ' + what if what else ''}, "
                       f"~{human_size(total_bytes)} total"
-                      + (f", then upload to {dest}." if dest else "."))
+                      + (f", then upload to {dest}." if dest else "."),
+                      highlight=False)
 
     delete_local = getattr(args, "delete_local", False)
     # Each bundle is gone once uploaded: only the largest needs room.
@@ -397,7 +400,7 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
         if not as_json:
             if result["ok"]:
                 console.print(f"[green]Exported[/green] {result['mission_id']}"
-                              f" → {result['bundle']}")
+                              f" → {result['bundle']}", highlight=False)
             else:
                 console.print(f"[red]Failed[/red] {row['mission_id']}: "
                               f"{result['error']}")
@@ -413,9 +416,10 @@ def _run_batch(args, console: Console, candidates: list[dict], what: str,
         print_json({**summary, "results": results})
     else:
         uploads = (f"; {ok_count - upload_failed} uploaded, {upload_failed} "
-                   "upload(s) failed") if dest else ""
+                   "failed to upload") if dest else ""
         console.print(f"Done: {ok_count} exported, "
-                      f"{len(results) - ok_count} failed{uploads}.")
+                      f"{len(results) - ok_count} failed{uploads}.",
+                      highlight=False)
     return 0 if ok_count == len(results) and not upload_failed else 1
 
 

@@ -63,6 +63,14 @@ def _dates_problem(since: str | None, until: str | None) -> str | None:
     return None
 
 
+def _export_cell(export: dict | None) -> str:
+    """✓ exported; ✓↑ exported and uploaded (or marked uploaded)."""
+    if not export:
+        return ""
+    return "[green]✓↑[/green]" if export.get("uploaded_at") \
+        else "[green]✓[/green]"
+
+
 def run(args, console: Console | None = None) -> int:
     _configure_logging(getattr(args, "debug", False))
     console = console or Console()
@@ -105,6 +113,7 @@ def run(args, console: Console | None = None) -> int:
             search=getattr(args, "search", None),
             exported=getattr(args, "exported", None),
             pruned=getattr(args, "pruned", None),
+            uploaded=getattr(args, "uploaded", None),
             limit=None if show_all else limit,
             oldest_first=reverse)
     except index.IndexUnavailableError as exc:
@@ -163,7 +172,7 @@ def run(args, console: Console | None = None) -> int:
             human_size(row["size_bytes"]) if row["size_bytes"] else "",
             str(row["warning_count"]) if row["warning_count"] else "",
             _quality_cell(row.get("data_quality")),
-            "[green]✓[/green]" if row.get("export") else "",
+            _export_cell(row.get("export")),
         ]
         if show_path:
             cells.append(row["archive_path"])
@@ -222,6 +231,16 @@ class ListVerb(VerbExtension):
                             action="store_false",
                             help="only missions that still have their "
                                  "recordings")
+        uploaded = parser.add_mutually_exclusive_group()
+        uploaded.add_argument("--uploaded", action="store_true",
+                              default=None,
+                              help="only missions whose export was uploaded "
+                                   "(or marked uploaded)")
+        uploaded.add_argument("--not-uploaded", dest="uploaded",
+                              action="store_false",
+                              help="only missions not uploaded; with "
+                                   "--exported, what `upload --all` would "
+                                   "upload or mark")
         parser.add_argument("--limit", type=int, default=20,
                             help="show the latest N missions (default 20)")
         parser.add_argument("--all", action="store_true",

@@ -7,6 +7,10 @@ record first (a bundle changed since export isn't uploaded), and the upload
 is recorded in the index, so ``upload --all`` uploads only what hasn't
 been. ``--delete-local`` deletes the local bundle once rclone has compared
 the two copies. ``export --upload`` does the same right after exporting.
+
+``--mark-only`` records missions uploaded some other way (by hand, before
+fairy could): nothing is copied or checked, the destination is recorded as
+given, and the bundle doesn't have to be here any more.
 """
 
 from pathlib import Path
@@ -105,8 +109,79 @@ def describe(result: dict) -> str:
     if result.get("local_deleted"):
         how = "by hash" if result.get("checked_by") == "hash" else \
             "by size only: the storage keeps no hash rclone can compare"
-        line += f" [dim](local bundle deleted; copy checked {how})[/dim]"
+        line += f"\n  [dim]local bundle deleted; copy checked {how}[/dim]"
     return line
+
+
+def _mark(args, console: Console, as_json: bool, fail) -> int:
+    """upload --mark-only: record exported missions as uploaded, copying
+    and checking nothing."""
+    missions = getattr(args, "mission", None) or []
+    if isinstance(missions, str):
+        missions = [missions]
+    dest = (getattr(args, "to", None) or "").strip()
+    if not dest:
+        from fairy.harvest import robot_identity
+        try:
+            dest = robot_identity.harvest().get("upload_to") or ""
+        except robot_identity.RobotIdentityError:
+            dest = ""
+    if not dest:
+        return fail("Say where they were uploaded with --to (any text, e.g. "
+                    "\"onedrive:Missions\" or \"lab NAS\"), or save a "
+                    "destination with `ros2 fairy setup --upload-to`. "
+                    "Nothing was marked.")
+
+    todo: list[str] = []
+    if getattr(args, "all", False):
+        try:
+            rows, _ = index.query(exported=True, uploaded=False, limit=None,
+                                  oldest_first=True)
+        except index.IndexUnavailableError as exc:
+            return fail(str(exc))
+        todo = [r["mission_id"] for r in rows]
+        if not todo:
+            if as_json:
+                print_json({"marked": 0, "results": []})
+            else:
+                console.print("Nothing to mark: every exported mission is "
+                              "already marked uploaded.")
+            return 0
+    else:
+        try:
+            for identifier in missions or ["1"]:
+                mission_id = locate.load_record(locate.resolve_archive(
+                    identifier)).identity.mission_id
+                if mission_id in todo:
+                    continue
+                if index.export_record(mission_id) is None:
+                    raise locate.LocateError(
+                        f"{mission_id} was never exported, so there's no "
+                        "bundle to have uploaded: export it first.")
+                todo.append(mission_id)
+        except locate.LocateError as exc:
+            return fail(f"{exc} Nothing was marked.")
+
+    if not as_json:
+        console.print(f"{len(todo)} mission(s) to mark as uploaded to "
+                      f"{dest}. Nothing is copied or checked: make sure "
+                      "the copies are there.")
+    if getattr(args, "all", False) and not confirm(
+            f"Mark {len(todo)} exported mission(s) as uploaded?",
+            default=True, console=console,
+            assume_yes=getattr(args, "yes", False) or as_json):
+        return 0
+    results = []
+    for mission_id in todo:
+        index.mark_uploaded(mission_id, dest, how="marked")
+        results.append({"mission_id": mission_id, "ok": True,
+                        "destination": dest, "marked": True})
+        if not as_json:
+            console.print(f"[green]Marked[/green] {mission_id} as uploaded "
+                          f"to {dest}")
+    if as_json:
+        print_json({"marked": len(results), "results": results})
+    return 0
 
 
 def _bundle_of(mission_id: str, pruned: bool = False) -> Path:
@@ -120,8 +195,9 @@ def _bundle_of(mission_id: str, pruned: bool = False) -> Path:
     bundle = Path(record["bundle_path"])
     if not bundle.is_file():
         again = "" if pruned else " Export it again to upload it."
-        where = f" It was uploaded to {record['uploaded_to']}." \
-            if record.get("uploaded_to") else ""
+        went = uploading.where(record.get("uploaded_to"),
+                               record.get("uploaded_how"))
+        where = f" It was uploaded to {went}." if went else ""
         raise locate.LocateError(
             f"{mission_id}: its bundle {bundle} isn't there any more."
             f"{where}{again}")
@@ -158,6 +234,11 @@ def run(args, console: Console | None = None) -> int:
         return fail("Give missions, or --all — not both.")
     delete_local = getattr(args, "delete_local", False)
     yes = getattr(args, "yes", False) or as_json
+    if getattr(args, "mark_only", False):
+        if delete_local:
+            return fail("--delete-local can't be used with --mark-only: "
+                        "nothing is uploaded or checked.")
+        return _mark(args, console, as_json, fail)
 
     try:
         dest = destination(getattr(args, "to", None))
@@ -168,15 +249,13 @@ def run(args, console: Console | None = None) -> int:
     todo: list[tuple[str, Path]] = []
     if all_mode:
         try:
-            rows, _ = index.query(exported=True, limit=None,
+            rows, _ = index.query(exported=True, uploaded=False, limit=None,
                                   oldest_first=True)
         except index.IndexUnavailableError as exc:
             return fail(str(exc))
         gone = 0
         for row in rows:
             export = row["export"] or {}
-            if export.get("uploaded_at"):
-                continue
             bundle = Path(export["bundle_path"])
             if bundle.is_file():
                 todo.append((row["mission_id"], bundle))
@@ -226,7 +305,7 @@ def run(args, console: Console | None = None) -> int:
             result = send(mission_id, bundle, dest, delete_local, console)
         results.append(result)
         if not as_json:
-            console.print(describe(result))
+            console.print(describe(result), highlight=False)
 
     ok = sum(1 for r in results if r["ok"])
     if as_json:
@@ -263,8 +342,13 @@ class UploadVerb(VerbExtension):
             help="delete each local bundle once rclone has compared it with "
                  "the uploaded copy")
         parser.add_argument(
+            "--mark-only", action="store_true",
+            help="record the missions as uploaded (some other way, e.g. by "
+                 "hand) without copying or checking anything; --to is then "
+                 "any text saying where (default: the saved destination)")
+        parser.add_argument(
             "--yes", "-y", action="store_true",
-            help="upload --all without asking (implied by --json)")
+            help="upload (or mark) --all without asking (implied by --json)")
         parser.add_argument(
             "--json", action="store_true",
             help="machine-readable output for scripts")

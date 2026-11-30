@@ -25,6 +25,7 @@ from rich.table import Table
 
 from fairy.archive import bundle, index, locate
 from fairy.archive.assembler import CHECKSUMS_FILE
+from fairy.archive.upload import where
 from fairy.subcommands import (
     VerbExtension,
     _configure_logging,
@@ -174,9 +175,10 @@ def verify_tree(tree) -> list[dict]:
                       "--force", "; ".join(pruned.forced))
         else:
             add(OK, f"Recordings pruned on {when} by {pruned.by}",
-                f"exported as {copy}" + (f", uploaded to "
-                                         f"{pruned.uploaded_to}"
-                                         if pruned.uploaded_to else ""))
+                f"exported as {copy}" + (
+                    f", uploaded to "
+                    f"{where(pruned.uploaded_to, pruned.uploaded_how)}"
+                    if pruned.uploaded_to else ""))
     for bag in record.bags:
         name = Path(bag.path).name
         if not tree.is_dir(bag.path):

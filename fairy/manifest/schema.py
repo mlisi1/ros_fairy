@@ -375,8 +375,11 @@ class BagsPruned(_Model):
     exported_at: str | None = None
     bundle_path: str | None = None
     bundle_sha256: str | None = None
-    # Where the bundle was uploaded (`ros2 fairy upload`), if it was.
+    # Where the bundle was uploaded (`ros2 fairy upload`), if it was, and
+    # how: "rclone" (copied and checked by fairy) or "marked" (uploaded some
+    # other way; `upload --mark-only` recorded what the user said).
     uploaded_to: str | None = None
+    uploaded_how: str | None = None
     # Whether the bundle was read and checked when pruning. Pruning trusts
     # the export record now; only records pruned by the first, unreleased
     # version may say True, or list in ``forced`` the checks --force

@@ -166,7 +166,8 @@ def apply(p: Plan, by: str,
             exported_at=p.export.get("exported_at"),
             bundle_path=p.export.get("bundle_path"),
             bundle_sha256=p.export.get("sha256"),
-            uploaded_to=p.export.get("uploaded_to"), bundle_verified=False,
+            uploaded_to=p.export.get("uploaded_to"),
+            uploaded_how=p.export.get("uploaded_how"), bundle_verified=False,
             files=p.files, freed_bytes=p.size)
         record.schema_version = SCHEMA_VERSION
         record.provenance.schema_version = SCHEMA_VERSION

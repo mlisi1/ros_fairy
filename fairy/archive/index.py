@@ -71,9 +71,12 @@ CREATE TABLE IF NOT EXISTS exports (
     bundle_path TEXT NOT NULL,
     format      TEXT NOT NULL,
     sha256      TEXT NOT NULL,
-    -- Version 6: where `upload` (or `export --upload`) copied the bundle.
+    -- Version 6: where `upload` (or `export --upload`) copied the bundle;
+    -- uploaded_how: "rclone", or "marked" (`upload --mark-only`: uploaded
+    -- some other way, nothing copied or checked).
     uploaded_at TEXT,
-    uploaded_to TEXT
+    uploaded_to TEXT,
+    uploaded_how TEXT
 );
 """
 
@@ -113,10 +116,10 @@ def _connect() -> sqlite3.Connection:
         # Version 5. Nothing was pruned before the column existed.
         con.execute("ALTER TABLE missions ADD COLUMN pruned_at TEXT")
     exports = {row[1] for row in con.execute("PRAGMA table_info(exports)")}
-    if "uploaded_to" not in exports:
-        # Version 6. Nothing was uploaded before the columns existed.
-        con.execute("ALTER TABLE exports ADD COLUMN uploaded_at TEXT")
-        con.execute("ALTER TABLE exports ADD COLUMN uploaded_to TEXT")
+    # Version 6. Nothing was uploaded before the columns existed.
+    for column in ("uploaded_at", "uploaded_to", "uploaded_how"):
+        if column not in exports:
+            con.execute(f"ALTER TABLE exports ADD COLUMN {column} TEXT")
     con.execute("INSERT OR REPLACE INTO meta VALUES ('db_version', ?)",
                 (DB_VERSION,))
     return con
@@ -270,15 +273,17 @@ def mark_exported(mission_id: str, bundle_path: Path, fmt: str,
              str(bundle_path), fmt, sha256))
 
 
-def mark_uploaded(mission_id: str, destination: str) -> None:
+def mark_uploaded(mission_id: str, destination: str,
+                  how: str = "rclone") -> None:
     """Record that the exported bundle of ``mission_id`` was copied to
-    ``destination``. A later export replaces the record, upload included:
-    the new bundle hasn't been uploaded."""
+    ``destination``: by fairy with rclone (``how="rclone"``), or some other
+    way, as the user says (``"marked"``). A later export replaces the
+    record, upload included: the new bundle hasn't been uploaded."""
     with _connect() as con:
         con.execute(
-            "UPDATE exports SET uploaded_at = ?, uploaded_to = ? "
-            "WHERE mission_id = ?",
-            (datetime.now(timezone.utc).isoformat(), destination,
+            "UPDATE exports SET uploaded_at = ?, uploaded_to = ?, "
+            "uploaded_how = ? WHERE mission_id = ?",
+            (datetime.now(timezone.utc).isoformat(), destination, how,
              mission_id))
 
 
@@ -390,6 +395,7 @@ def query(operator: str | None = None, location: str | None = None,
           since: str | None = None, until: str | None = None,
           quality: str | None = None, search: str | None = None,
           exported: bool | None = None, pruned: bool | None = None,
+          uploaded: bool | None = None,
           limit: int | None = 20, oldest_first: bool = False
           ) -> tuple[list[dict[str, Any]], int]:
     """Filtered mission rows, newest first (``oldest_first``: oldest
@@ -399,9 +405,10 @@ def query(operator: str | None = None, location: str | None = None,
     its words (see :func:`search_terms`). ``exported`` keeps only the
     missions with (True) or without (False) a recorded export, and
     ``pruned`` those whose recordings were (True) or weren't (False)
-    pruned. Each row's
-    ``export`` is that record (exported_at, bundle_path, format, sha256), or
-    None. ``limit=None`` returns every matching row.
+    pruned. ``uploaded`` keeps those whose bundle was (True) or wasn't
+    (False) uploaded, or marked uploaded. Each row's ``export`` is that
+    record (see :data:`_EXPORT_COLUMNS`), or None. ``limit=None`` returns
+    every matching row.
     """
     where: list[str] = []
     params: list[Any] = []
@@ -469,11 +476,17 @@ def query(operator: str | None = None, location: str | None = None,
             if exported is not None:
                 where.append("e.mission_id IS NOT NULL" if exported
                              else "e.mission_id IS NULL")
+            if uploaded is not None:
+                if "uploaded_at" in have:
+                    where.append("e.uploaded_at IS NOT NULL" if uploaded
+                                 else "e.uploaded_at IS NULL")
+                elif uploaded:
+                    where.append("0")
         else:
             source = "missions"
             export_columns = ", ".join(f"NULL AS export_{c}"
                                        for c in _EXPORT_COLUMNS)
-            if exported:
+            if exported or uploaded:
                 where.append("0")
         clause = (" WHERE " + " AND ".join(where)) if where else ""
         with con:
@@ -494,7 +507,7 @@ def query(operator: str | None = None, location: str | None = None,
 
 
 _EXPORT_COLUMNS = ("exported_at", "bundle_path", "format", "sha256",
-                   "uploaded_at", "uploaded_to")
+                   "uploaded_at", "uploaded_to", "uploaded_how")
 
 
 def _with_export(row: dict[str, Any]) -> dict[str, Any]:
