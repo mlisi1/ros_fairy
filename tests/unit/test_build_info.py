@@ -38,8 +38,10 @@ def test_checkout_reports_its_commit():
     assert info["source"] == "checkout"
     assert info["commit"] == _git("rev-parse", "HEAD")
     assert info["code_id"] and info["version"]
-    assert build_info.short(info).startswith(_git("rev-parse", "--short",
-                                                  "HEAD")[:7])
+    # the describe label: "0.1.0-3-g62ab2b8" past a tag, the bare hash
+    # without one (GitHub CI's checkout fetches no tags)
+    assert build_info.short(info) == _git("describe", "--always", "--dirty",
+                                          "--tags")
 
 
 def test_install_reports_what_setup_wrote(monkeypatch):

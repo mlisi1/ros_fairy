@@ -29,6 +29,11 @@ Unreleased
   scrolling up to find them).
 * A batch ``export`` refuses an ``-o`` that names a bundle file
   (``-o all.zip``) instead of making a folder with that name.
+* ``mission_delete --yesterday`` deletes every mission recorded yesterday,
+  like ``--today``.
+* ``mission_delete``'s batch forms no longer ask a sudoer with a
+  password-less rule for a password before deleting (``sudo true`` instead
+  of ``sudo -v``, as ``prune`` does).
 
 0.1.0 (2026-10-20)
 ------------------

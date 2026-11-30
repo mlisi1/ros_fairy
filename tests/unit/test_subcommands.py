@@ -2182,7 +2182,7 @@ def test_reindex_verb_json_and_empty_archive(fairy_dirs, capsys):
 
 def _delete(args, confirm=(True,), phrase=mission_delete.PHRASE, tty=True,
             sudo_ok=True):
-    """Run mission_delete with scripted answers; sudo is simulated (sudo -v
+    """Run mission_delete with scripted answers; sudo is simulated (sudo true
     succeeds or not, `sudo rm -rf` really removes). Returns (rc, output,
     subprocess calls)."""
     import shutil as _shutil
@@ -2190,7 +2190,7 @@ def _delete(args, confirm=(True,), phrase=mission_delete.PHRASE, tty=True,
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
-        if cmd[:2] == ["sudo", "-v"]:
+        if cmd[:2] == ["sudo", "true"]:
             return subprocess.CompletedProcess(cmd, 0 if sudo_ok else 1)
         if cmd[:3] == ["sudo", "rm", "-rf"]:
             _shutil.rmtree(cmd[-1])
@@ -2209,7 +2209,8 @@ def _delete(args, confirm=(True,), phrase=mission_delete.PHRASE, tty=True,
             mock.patch.object(mission_delete.os, "geteuid",
                               return_value=1000):
         rc = mission_delete.run(SimpleNamespace(**{
-            "mission_id": None, "all": False, "today": False, **args}),
+            "mission_id": None, "all": False, "today": False,
+            "yesterday": False, **args}),
             console=console)
     out = " ".join(console.file.getvalue().split())
     return rc, out, calls, prompt.call_count
@@ -2260,7 +2261,7 @@ def test_mission_delete_all_asks_for_sudo_first(fairy_dirs):
                    "2026-06-11T09:00:00+00:00")
     rc, out, calls, _ = _delete({"all": True})
     assert rc == 0 and "needs administrator (sudo)" in out
-    assert calls[0] == ["sudo", "-v"]
+    assert calls[0] == ["sudo", "true"]
     assert [c[:3] for c in calls[1:]] == [["sudo", "rm", "-rf"]] * 2
     assert not any(p.exists() for p in saved.values())
     assert index.query()[1] == 0
@@ -2269,25 +2270,28 @@ def test_mission_delete_all_asks_for_sudo_first(fairy_dirs):
 def test_mission_delete_all_without_sudo_deletes_nothing(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     rc, out, calls, _ = _delete({"all": True}, sudo_ok=False)
-    assert rc == 1 and calls == [["sudo", "-v"]]
+    assert rc == 1 and calls == [["sudo", "true"]]
     assert all(p.exists() for p in saved.values())
 
 
-def test_mission_delete_today_only_today(fairy_dirs):
+@pytest.mark.parametrize("flag, days_ago", [("today", 0), ("yesterday", 1)])
+def test_mission_delete_only_that_day(fairy_dirs, flag, days_ago):
     import time
     old_tz = os.environ.get("TZ")
     os.environ["TZ"] = "UTC"
     time.tzset()
     try:
         today = datetime.now(timezone.utc).replace(hour=0, minute=30)
+        day = today - timedelta(days=days_ago)
+        other = today - timedelta(days=1 - days_ago)  # the other of the two
         saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",
-                       today.isoformat())
-        rc, _, calls, _ = _delete({"today": True})
-        assert rc == 0 and calls[0] == ["sudo", "-v"]
+                       day.isoformat(), other.isoformat())
+        rc, _, calls, _ = _delete({flag: True})
+        assert rc == 0 and calls[0] == ["sudo", "true"]
         from fairy.archive import index
-        remaining = [r["created_at"] for r in index.query()[0]]
-        assert remaining == ["2026-06-10T09:00:00+00:00"]
-        assert sum(p.exists() for p in saved.values()) == 1
+        remaining = sorted(r["created_at"] for r in index.query()[0])
+        assert remaining == ["2026-06-10T09:00:00+00:00", other.isoformat()]
+        assert sum(p.exists() for p in saved.values()) == 2
     finally:
         if old_tz is None:
             os.environ.pop("TZ", None)

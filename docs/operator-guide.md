@@ -316,7 +316,7 @@ ros2 fairy mission_delete --today     # batch forms ask for your sudo password
 ```
 
 Deletes for good. It only accepts an exact mission ID (never a number, so a typo
-can't delete the wrong one), or `--today`/`--all`. It asks you to confirm, then
+can't delete the wrong one), or `--today`/`--yesterday`/`--all`. It asks you to confirm, then
 prompts you to type a confirmation phrase, shown on screen.
 
 ### The disk is filling up: `prune`

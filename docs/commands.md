@@ -423,13 +423,14 @@ ros2 fairy mission_edit 1 --notes "weather fine" --redact --by "Ana Rossi"
 ## mission_delete
 
 ```
-ros2 fairy mission_delete (MISSION_ID | --today | --all) [--debug]
+ros2 fairy mission_delete (MISSION_ID | --today | --yesterday | --all) [--debug]
 ```
 
 | Form | |
 | --- | --- |
 | `MISSION_ID` | One mission, by exact ID only (not a number or a path). |
 | `--today` | Every mission recorded today. Uses `sudo`. |
+| `--yesterday` | Every mission recorded yesterday. Uses `sudo`. |
 | `--all` | Every saved mission. Uses `sudo`. |
 
 Needs an interactive terminal. It shows what will and won't be deleted,

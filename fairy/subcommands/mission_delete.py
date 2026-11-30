@@ -1,6 +1,7 @@
 """ros2 fairy mission_delete — permanently remove saved missions.
 
-One mission by ID, every mission (``--all``) or today's (``--today``). Every
+One mission by ID, every mission (``--all``), today's (``--today``) or
+yesterday's (``--yesterday``). Every
 form explains what is deleted, lists the missions, asks for confirmation and
 then requires the operator to type :data:`PHRASE` — there is no undo.
 
@@ -14,7 +15,7 @@ import shutil
 import stat
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from rich.console import Console
@@ -42,8 +43,10 @@ def _select(args, console: Console) -> list[dict] | None:
     mission_id = getattr(args, "mission_id", None)
     all_mode = getattr(args, "all", False)
     today_mode = getattr(args, "today", False)
-    if sum([bool(mission_id), all_mode, today_mode]) != 1:
-        console.print("[red]Give one mission ID, or --all, or --today.[/red]")
+    yesterday_mode = getattr(args, "yesterday", False)
+    if sum([bool(mission_id), all_mode, today_mode, yesterday_mode]) != 1:
+        console.print("[red]Give one mission ID, or --all, --today or "
+                      "--yesterday.[/red]")
         return None
     rows, _ = index.query(limit=None)
     if mission_id:
@@ -55,9 +58,11 @@ def _select(args, console: Console) -> list[dict] | None:
                           f"'{mission_id}'. `ros2 fairy list` shows the IDs."
                           "[/red]")
             return None
-    elif today_mode:
-        today = datetime.now().astimezone().date()
-        rows = [r for r in rows if _local_date(r["created_at"]) == today]
+    elif today_mode or yesterday_mode:
+        day = datetime.now().astimezone().date()
+        if yesterday_mode:
+            day -= timedelta(days=1)
+        rows = [r for r in rows if _local_date(r["created_at"]) == day]
     return rows
 
 
@@ -98,7 +103,9 @@ def _have_sudo(console: Console) -> bool:
     if os.geteuid() == 0:
         return True
     try:
-        ok = subprocess.run(["sudo", "-v"]).returncode == 0
+        # Not `sudo -v`: it asks a NOPASSWD sudoer for a password too, when
+        # another rule (the sudo group's) would want one.
+        ok = subprocess.run(["sudo", "true"]).returncode == 0
     except FileNotFoundError:
         ok = False
     if not ok:
@@ -177,9 +184,12 @@ def run(args, console: Console | None = None) -> int:
     if rows is None:
         return 1
     if not rows:
-        console.print("There are no saved missions recorded today."
-                      if getattr(args, "today", False)
-                      else "There are no saved missions.")
+        if getattr(args, "today", False):
+            console.print("There are no saved missions recorded today.")
+        elif getattr(args, "yesterday", False):
+            console.print("There are no saved missions recorded yesterday.")
+        else:
+            console.print("There are no saved missions.")
         return 0
     if not sys.stdin.isatty():
         console.print("[red]mission_delete needs an interactive terminal: "
@@ -266,6 +276,9 @@ class MissionDeleteVerb(VerbExtension):
         parser.add_argument(
             "--today", action="store_true",
             help="delete every mission recorded today (needs sudo)")
+        parser.add_argument(
+            "--yesterday", action="store_true",
+            help="delete every mission recorded yesterday (needs sudo)")
         parser.add_argument(
             "--debug", action="store_true",
             help="verbose logging to stderr (for engineers)")
