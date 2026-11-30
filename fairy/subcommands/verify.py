@@ -115,7 +115,7 @@ def verify_tree(tree) -> list[dict]:
     from fairy.archive import edit
     if any(tree.exists(name) for name in edit.leftovers()):
         add(FAIL, "An edit of the briefing was interrupted",
-            "run `ros2 fairy mission_edit "
+            "run `ros2 fairy edit "
             f"{record.identity.mission_id}` to finish or undo it"
             if not tree.is_bundle else
             "it was exported halfway through; export it again")

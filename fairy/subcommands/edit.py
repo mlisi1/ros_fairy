@@ -1,4 +1,4 @@
-"""ros2 fairy mission_edit — change a saved mission's briefing.
+"""ros2 fairy edit (formerly mission_edit) — change a saved mission's briefing.
 
 For a typo in the place name, a goal worded better, notes added after the
 fact. The record, README, RO-Crate and checksums are rewritten together and
@@ -30,6 +30,7 @@ from fairy.subcommands import (
     confirm,
     guarded_main,
     refuse_without_access,
+    renamed,
 )
 from fairy.ui import briefing as questions
 
@@ -218,7 +219,7 @@ def _redact_via_sudo(console: Console, crate, wanted: dict[str, str | None],
     console.print("[dim]A redaction needs your sudo password.[/dim]")
     command = [sudo, "--preserve-env=ROS_FAIRY_CONFIG_DIR,ROS_FAIRY_VAR_DIR,"
                "PYTHONPATH", sys.executable, "-m",
-               "fairy.subcommands.mission_edit", str(crate), "--redact",
+               "fairy.subcommands.edit", str(crate), "--redact",
                f"--by={by}", "--confirmed"]
     # --opt=value, so a value starting with "-" isn't taken for an option.
     for field, value in wanted.items():
@@ -260,7 +261,7 @@ def _add_arguments(parser) -> None:
                         help=argparse.SUPPRESS)
 
 
-class MissionEditVerb(VerbExtension):
+class EditVerb(VerbExtension):
     """Change a saved mission's briefing (operator, goal, place, notes)."""
 
     def add_arguments(self, parser, cli_name):
@@ -270,10 +271,18 @@ class MissionEditVerb(VerbExtension):
         return guarded_main(run, args)
 
 
+class MissionEditVerb(EditVerb):
+    """Old name of `edit` (until 1.0)."""
+
+    def main(self, *, args):
+        renamed("mission_edit", "edit")
+        return guarded_main(run, args)
+
+
 def main(argv: list[str] | None = None) -> None:
     """The sudo re-exec target of a redaction."""
-    parser = argparse.ArgumentParser(prog="ros2 fairy mission_edit",
-                                     description=MissionEditVerb.__doc__)
+    parser = argparse.ArgumentParser(prog="ros2 fairy edit",
+                                     description=EditVerb.__doc__)
     _add_arguments(parser)
     sys.exit(guarded_main(run, parser.parse_args(argv)))
 

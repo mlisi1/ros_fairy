@@ -1,4 +1,4 @@
-"""mission_edit: change a saved mission's briefing; the crate stays
+"""edit: change a saved mission's briefing; the crate stays
 consistent (verify, with the full RO-Crate check), the mission list and the
 export status follow, an archive changed by hand is refused."""
 
@@ -40,7 +40,7 @@ mission_id = record()["identity"]["mission_id"]
 sh("ana", "mkdir -p ~/out && ros2 fairy export 1 -o ~/out/", quiet=True)
 
 step("fix the place and add notes, from options")
-result = sh("ana", "ros2 fairy mission_edit 1 --goal 'Survey the north pier' "
+result = sh("ana", "ros2 fairy edit 1 --goal 'Survey the north pier' "
             "--notes 'gusty wind after 11:00' --yes", check=False)
 expect(result.returncode == 0, f"exit 0 (got {result.returncode})")
 expect("no longer matches" in result.stdout, "the old export is stale")
@@ -76,7 +76,7 @@ result = sh("ana", command, check=False)
 expect(result.returncode == 0, f"the suggested command works: {command}")
 
 step("interactively: Enter keeps, - clears")
-status = interact("ana", "ros2 fairy mission_edit 1", {
+status = interact("ana", "ros2 fairy edit 1", {
     r"What's your name\?": "",
     r"what is this mission trying to do\?": "Survey the north pier at dawn",
     r"Where are you\?": "",
@@ -95,7 +95,7 @@ subprocess.run("id dora >/dev/null 2>&1 || useradd -m -s /bin/bash "
                "-G sudo,ros-fairy dora; echo dora:s3cret | chpasswd",
                shell=True, check=True)
 before = record()
-status = interact("dora", "ros2 fairy mission_edit 1 --notes 'cleaned up' "
+status = interact("dora", "ros2 fairy edit 1 --notes 'cleaned up' "
                   "--redact", {r"Your full name": "Dora Admin",
                                r"Redact and save\?": "y",
                                r"\[sudo\] password for dora": "wrong"})
@@ -105,7 +105,7 @@ expect(record() == before, "nothing changed")
 step("--redact with the right password")
 crate = max((data_dir() / "archive").glob("2*"))
 old_goal_text = "nrth pier"  # in the history of the first edit's goal
-status = interact("dora", "ros2 fairy mission_edit 1 --notes 'cleaned up' "
+status = interact("dora", "ros2 fairy edit 1 --notes 'cleaned up' "
                   "--redact --by 'Dora Admin'",
                   {r"Redact and save\?": "y",
                    r"\[sudo\] password for dora": "s3cret"})
@@ -125,7 +125,7 @@ expect("gusty" not in text and b"gusty" not in index_bytes,
 expect(old_goal_text in text, "fields not redacted keep their history")
 log = subprocess.run(["journalctl", "_COMM=sudo", "--no-pager", "-o", "cat"],
                      capture_output=True, text=True).stdout
-expect("mission_edit" in log and "--redact" in log and "dora" in log,
+expect("fairy.subcommands.edit" in log and "--redact" in log and "dora" in log,
        "sudo's log has the command and the account")
 result = sh("ana", "ros2 fairy verify 1", check=False, quiet=True)
 expect(result.returncode == 0, "verify passes after the redaction")
@@ -133,7 +133,7 @@ expect(result.returncode == 0, "verify passes after the redaction")
 step("an archive changed by hand is not edited")
 crate = max((data_dir() / "archive").glob("2*"))
 (crate / "harvest" / "harvest.json").write_text("{}")
-result = sh("ana", "ros2 fairy mission_edit 1 --notes x --yes", check=False)
+result = sh("ana", "ros2 fairy edit 1 --notes x --yes", check=False)
 expect(result.returncode == 1 and "changed after it was saved"
        in result.stdout, "refused, pointing at verify")
 expect(record()["intent"]["notes"] == "cleaned up", "nothing edited")

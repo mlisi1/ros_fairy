@@ -23,7 +23,6 @@ from fairy.subcommands import (
     list_missions,
     mission_abort,
     mission_close,
-    mission_delete,
     mission_diff,
     mission_record,
     mission_start,
@@ -31,6 +30,7 @@ from fairy.subcommands import (
     repair,
     verify,
 )
+from fairy.subcommands import delete as delete_verb
 from fairy.subcommands import setup as setup_cmd
 from fairy.ui import diff, status
 from fairy.utils import fsio, paths
@@ -126,16 +126,16 @@ def test_index_failure_after_delete_is_reported(fairy_dirs, monkeypatch):
     harvest, context = _spool(fairy_dirs)
     record = builder.build(harvest, context)
     assembler.assemble(record, harvest)
-    monkeypatch.setattr(mission_delete.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(delete_verb.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(index, "delete", mock.Mock(
         side_effect=index.sqlite3.OperationalError("readonly database")))
     console = _console()
     args = SimpleNamespace(mission_id=record.identity.mission_id, all=False,
                            today=False)
-    with mock.patch.object(mission_delete.Confirm, "ask", return_value=True), \
-            mock.patch.object(mission_delete.Prompt, "ask",
-                              return_value=mission_delete.PHRASE):
-        assert mission_delete.run(args, console=console) == 1
+    with mock.patch.object(delete_verb.Confirm, "ask", return_value=True), \
+            mock.patch.object(delete_verb.Prompt, "ask",
+                              return_value=delete_verb.PHRASE):
+        assert delete_verb.run(args, console=console) == 1
     out = console.file.getvalue()
     assert "Deleted 1 mission" in out and "reindex" in out
 
@@ -469,5 +469,5 @@ def test_checksum_failure_removes_the_bundle(fairy_dirs, tmp_path,
 def test_today_help_says_recorded():
     import argparse
     parser = argparse.ArgumentParser()
-    mission_delete.MissionDeleteVerb().add_arguments(parser, "ros2 fairy")
+    delete_verb.DeleteVerb().add_arguments(parser, "ros2 fairy")
     assert "recorded today" in parser.format_help()

@@ -12,7 +12,7 @@ __version__ = "0.1.0"
 #   build — version, git commit, code id — that captured the context and
 #   that saved the crate).
 # 1.3 (2026-10-15): provenance.edits — each change made to the briefing
-#   after saving (`ros2 fairy mission_edit`): when, by which account, and
+#   after saving (`ros2 fairy edit`): when, by which account, and
 #   every changed field's value before and after, unless redacted
 #   (`--redact`: old values removed, the person's name recorded).
 # 1.4 (2026-11-27): provenance.bags_pruned — the recordings' data files

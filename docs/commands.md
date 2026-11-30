@@ -30,8 +30,8 @@ Every verb is `ros2 fairy <verb>`. `ros2 fairy` on its own lists them.
 | [`mission_close`](#mission_close) | Review the finished mission and save or discard it |
 | [`mission_abort`](#mission_abort) | Abandon the open mission without saving |
 | [`drop`](#drop) | Take one recording out of the open mission (the opposite of `adopt`) |
-| [`mission_edit`](#mission_edit) | Change a saved mission's briefing |
-| [`mission_delete`](#mission_delete) | Permanently delete saved missions |
+| [`edit`](#edit) | Change a saved mission's briefing |
+| [`delete`](#delete) | Permanently delete saved missions |
 | [`prune`](#prune) | Free disk space: delete the recordings of exported missions, keep the rest |
 | [`list`](#list) | List the missions saved on this robot |
 | [`diff`](#diff) | Compare two missions and show what changed |
@@ -353,13 +353,16 @@ while `mission_close` runs, or while an interrupted save is unfinished (run
 `mission_close` to finish it first). Exit 1 also for a number or path that
 isn't in the mission.
 
-## mission_edit
+## edit
 
 ```
-ros2 fairy mission_edit [MISSION] [--operator NAME] [--goal TEXT]
-                        [--location PLACE] [--environment TEXT] [--notes TEXT]
-                        [--redact --by NAME] [--yes] [--debug]
+ros2 fairy edit [MISSION] [--operator NAME] [--goal TEXT]
+                [--location PLACE] [--environment TEXT] [--notes TEXT]
+                [--redact --by NAME] [--yes] [--debug]
 ```
+
+Called `mission_edit` before 0.2.0; the old name still works, with a note,
+until 1.0.
 
 Changes a saved mission's briefing: the operator, goal, place, environment and
 notes. `MISSION` is a number (`1` = newest, the default), an archive folder or
@@ -394,7 +397,7 @@ change, so paths to the mission still work.
   message gives the `export … --force` command that replaces the old bundle.
 - **Crash-safe.** The new files are written next to the old ones and swapped in
   once all are complete. If it's interrupted, `verify` says so and the next
-  `mission_edit` of that mission finishes the swap (or throws away a
+  `edit` of that mission finishes the swap (or throws away a
   half-written edit, leaving the mission as it was).
 - **Newer records** (saved by a newer ROS F.A.I.R.y, with fields this version
   doesn't know) are refused: rewriting them would lose those fields.
@@ -404,7 +407,7 @@ change, so paths to the mission still work.
 name or a phone number in the notes), `--redact` removes it:
 
 ```bash
-ros2 fairy mission_edit 1 --notes "weather fine" --redact --by "Ana Rossi"
+ros2 fairy edit 1 --notes "weather fine" --redact --by "Ana Rossi"
 ```
 
 - The changed fields' old values aren't kept, and earlier history entries of
@@ -423,11 +426,14 @@ ros2 fairy mission_edit 1 --notes "weather fine" --redact --by "Ana Rossi"
   message names the last one) and backups still hold the old values. Delete or
   replace them.
 
-## mission_delete
+## delete
 
 ```
-ros2 fairy mission_delete (MISSION_ID... | --today | --yesterday | --all) [--debug]
+ros2 fairy delete (MISSION_ID... | --today | --yesterday | --all) [--debug]
 ```
+
+Called `mission_delete` before 0.2.0; the old name still works, with a
+note, until 1.0.
 
 | Form | |
 | --- | --- |
@@ -466,7 +472,7 @@ A mission is pruned once it was [exported](#export): `list --exported`
 shows which, `list --not-exported` the ones it would skip. The bundle isn't looked for or read, since exported missions
 are usually uploaded elsewhere and the bundle deleted. Make sure that copy
 is kept: once pruned, it's the only one. A
-[`mission_edit`](#mission_edit) forgets the export, so an edited mission
+[`edit`](#edit) forgets the export, so an edited mission
 has to be exported again first. Never pruned: a mission never exported, an
 archive changed by hand (see [`verify`](#verify)), or recordings saved
 before 1.0 without checksums.
@@ -526,7 +532,7 @@ columns, `notes` included, and `export`: `null`, or the last export's
 
 An export stays marked after the bundle is moved or deleted (sending it
 somewhere is the point). It is forgotten when the bundle no longer matches the
-mission, after [`mission_edit`](#mission_edit).
+mission, after [`edit`](#edit).
 
 ## diff
 
@@ -568,7 +574,7 @@ folder, or an exported bundle. Read-only. Checks that:
 - every other file matches `checksums.sha256`, and none were added;
 - every file the RO-Crate lists exists;
 - the mission is in the index, at this path (not for a bundle);
-- no [`mission_edit`](#mission_edit) was left half-done. Edits made after saving
+- no [`edit`](#edit) was left half-done. Edits made after saving
   are listed (how many, the last one's time and account, which fields).
 
 Result: **PASS**, **PASS (with notes)** or **FAIL**. Exit 1 on FAIL.

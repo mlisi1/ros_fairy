@@ -12,13 +12,13 @@ import pytest
 from rich.console import Console
 
 from fairy.manifest import builder
+from fairy.subcommands import delete as delete_verb
 from fairy.subcommands import (
     doctor,
     export,
     list_missions,
     mission_abort,
     mission_close,
-    mission_delete,
     mission_diff,
     mission_record,
     mission_start,
@@ -2178,11 +2178,11 @@ def test_reindex_verb_json_and_empty_archive(fairy_dirs, capsys):
     assert data["missions"] == 0
 
 
-# --- mission_delete -------------------------------------------------------------
+# --- delete -------------------------------------------------------------
 
-def _delete(args, confirm=(True,), phrase=mission_delete.PHRASE, tty=True,
+def _delete(args, confirm=(True,), phrase=delete_verb.PHRASE, tty=True,
             sudo_ok=True):
-    """Run mission_delete with scripted answers; sudo is simulated (sudo true
+    """Run delete with scripted answers; sudo is simulated (sudo true
     succeeds or not, `sudo rm -rf` really removes). Returns (rc, output,
     subprocess calls)."""
     import shutil as _shutil
@@ -2198,17 +2198,17 @@ def _delete(args, confirm=(True,), phrase=mission_delete.PHRASE, tty=True,
         raise AssertionError(f"unexpected command {cmd}")
 
     console = _console()
-    with mock.patch.object(mission_delete.sys.stdin, "isatty",
+    with mock.patch.object(delete_verb.sys.stdin, "isatty",
                            return_value=tty), \
-            mock.patch.object(mission_delete.Confirm, "ask",
+            mock.patch.object(delete_verb.Confirm, "ask",
                               side_effect=list(confirm)), \
-            mock.patch.object(mission_delete.Prompt, "ask",
+            mock.patch.object(delete_verb.Prompt, "ask",
                               return_value=phrase) as prompt, \
-            mock.patch.object(mission_delete.subprocess, "run",
+            mock.patch.object(delete_verb.subprocess, "run",
                               side_effect=fake_run), \
-            mock.patch.object(mission_delete.os, "geteuid",
+            mock.patch.object(delete_verb.os, "geteuid",
                               return_value=1000):
-        rc = mission_delete.run(SimpleNamespace(**{
+        rc = delete_verb.run(SimpleNamespace(**{
             "mission_id": None, "all": False, "today": False,
             "yesterday": False, **args}),
             console=console)
@@ -2224,7 +2224,7 @@ def _saved(fairy_dirs, *created):
     return {r["mission_id"]: Path(r["archive_path"]) for r in rows}
 
 
-def test_mission_delete_one_by_id(fairy_dirs):
+def test_delete_one_by_id(fairy_dirs):
     from fairy.archive import index
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",
                    "2026-06-11T09:00:00+00:00")
@@ -2237,7 +2237,7 @@ def test_mission_delete_one_by_id(fairy_dirs):
     assert calls == []  # a single delete needs no sudo
 
 
-def test_mission_delete_wrong_phrase_or_no_deletes_nothing(fairy_dirs):
+def test_delete_wrong_phrase_or_no_deletes_nothing(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     (mid, path), = saved.items()
     rc, out, _, _ = _delete({"mission_id": mid},
@@ -2247,7 +2247,7 @@ def test_mission_delete_wrong_phrase_or_no_deletes_nothing(fairy_dirs):
     assert rc == 0 and phrased == 0 and path.exists()
 
 
-def test_mission_delete_takes_exact_ids_only(fairy_dirs):
+def test_delete_takes_exact_ids_only(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     for bad in ("1", str(next(iter(saved.values()))), "m-nope"):
         rc, out, _, phrased = _delete({"mission_id": bad}, confirm=())
@@ -2255,7 +2255,7 @@ def test_mission_delete_takes_exact_ids_only(fairy_dirs):
     assert next(iter(saved.values())).exists()
 
 
-def test_mission_delete_several_by_id(fairy_dirs):
+def test_delete_several_by_id(fairy_dirs):
     from fairy.archive import index
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",
                    "2026-06-11T09:00:00+00:00", "2026-06-12T09:00:00+00:00")
@@ -2267,7 +2267,7 @@ def test_mission_delete_several_by_id(fairy_dirs):
     assert [r["mission_id"] for r in index.query()[0]] == [keep]
 
 
-def test_mission_delete_one_unknown_id_deletes_nothing(fairy_dirs):
+def test_delete_one_unknown_id_deletes_nothing(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     (mid, path), = saved.items()
     rc, out, calls, phrased = _delete({"mission_id": [mid, "m-nope"]},
@@ -2277,7 +2277,7 @@ def test_mission_delete_one_unknown_id_deletes_nothing(fairy_dirs):
     assert path.exists()
 
 
-def test_mission_delete_all_asks_for_sudo_first(fairy_dirs):
+def test_delete_all_asks_for_sudo_first(fairy_dirs):
     from fairy.archive import index
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00",
                    "2026-06-11T09:00:00+00:00")
@@ -2289,7 +2289,7 @@ def test_mission_delete_all_asks_for_sudo_first(fairy_dirs):
     assert index.query()[1] == 0
 
 
-def test_mission_delete_all_without_sudo_deletes_nothing(fairy_dirs):
+def test_delete_all_without_sudo_deletes_nothing(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     rc, out, calls, _ = _delete({"all": True}, sudo_ok=False)
     assert rc == 1 and calls == [["sudo", "true"]]
@@ -2297,7 +2297,7 @@ def test_mission_delete_all_without_sudo_deletes_nothing(fairy_dirs):
 
 
 @pytest.mark.parametrize("flag, days_ago", [("today", 0), ("yesterday", 1)])
-def test_mission_delete_only_that_day(fairy_dirs, flag, days_ago):
+def test_delete_only_that_day(fairy_dirs, flag, days_ago):
     import time
     old_tz = os.environ.get("TZ")
     os.environ["TZ"] = "UTC"
@@ -2322,14 +2322,14 @@ def test_mission_delete_only_that_day(fairy_dirs, flag, days_ago):
         time.tzset()
 
 
-def test_mission_delete_refuses_without_a_terminal(fairy_dirs):
+def test_delete_refuses_without_a_terminal(fairy_dirs):
     saved = _saved(fairy_dirs, "2026-06-10T09:00:00+00:00")
     rc, out, _, _ = _delete({"all": True}, confirm=(), tty=False)
     assert rc == 1 and "interactive terminal" in out
     assert all(p.exists() for p in saved.values())
 
 
-def test_mission_delete_never_leaves_the_archive(fairy_dirs, tmp_path):
+def test_delete_never_leaves_the_archive(fairy_dirs, tmp_path):
     """An index row pointing outside the archive (corrupt or hand-edited)
     must not turn into an rm -rf of that path."""
     import sqlite3
@@ -2579,3 +2579,20 @@ def test_mission_record_asks_before_a_second_recording(fairy_dirs, answer,
     assert popen.called is started
     if not started:
         assert "Nothing was started" in console.file.getvalue()
+
+
+def test_old_verb_names_still_work(monkeypatch, capsys):
+    """mission_edit and mission_delete, renamed edit and delete, run until
+    1.0 with a note on stderr (stdout may carry --json)."""
+    from fairy.subcommands import edit as edit_verb
+    setup_py = (Path(__file__).resolve().parents[2] / "setup.py").read_text()
+    for module, old, new, cls in ((edit_verb, "mission_edit", "edit",
+                                   "MissionEditVerb"),
+                                  (delete_verb, "mission_delete", "delete",
+                                   "MissionDeleteVerb")):
+        assert f'"{old} = fairy.subcommands.{new}:{cls}"' in setup_py
+        monkeypatch.setattr(module, "run", lambda args: 0)
+        assert getattr(module, cls)().main(args=SimpleNamespace()) == 0
+        out, err = capsys.readouterr()
+        assert out == ""
+        assert f"`ros2 fairy {old}` is now `ros2 fairy {new}`" in err

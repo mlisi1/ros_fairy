@@ -136,8 +136,14 @@ fairy("ana", "verify /etc", 1, "Can't find a mission")
 fairy("ana", "verify /etc/passwd", 1, "isn't a .zip or .tar bundle")
 fairy("ana", "diff", 1, "only one has been saved")
 fairy("ana", "diff 1 1", 1, "the same mission")
-fairy("ana", "mission_edit 99 --goal x --yes", 1, "out of range")
-fairy("ana", "mission_delete m-20990101-000000-dead", 1, "no saved mission")
+fairy("ana", "edit 99 --goal x --yes", 1, "out of range")
+fairy("ana", "delete m-20990101-000000-dead", 1, "no saved mission")
+# The old names, until 1.0: the same, with a note.
+# (stdout, then stderr: the note comes last)
+fairy("ana", "mission_edit 99 --goal x --yes", 1,
+      r"out of range.*`ros2 fairy mission_edit` is now `ros2 fairy edit`")
+fairy("ana", "mission_delete m-20990101-000000-dead", 1,
+      r"no saved mission.*is now `ros2 fairy delete`")
 fairy("ana", "repair 99", 1, "out of range")
 
 step("wrong values: list")
@@ -165,13 +171,13 @@ wrong("ana", "python3 -c \"import tarfile; "
       0, "gzip ok")
 
 step("wrong values: editing and deleting")
-fairy("ana", "mission_edit 1 --goal '' --yes", 1, "goal can't be empty")
-fairy("ana", f"mission_edit 1 --goal {'x' * 300} --yes", 1,
+fairy("ana", "edit 1 --goal '' --yes", 1, "goal can't be empty")
+fairy("ana", f"edit 1 --goal {'x' * 300} --yes", 1,
       "at most 280 characters")
-fairy("ana", "mission_edit 1 --redact --goal y --yes", 2,
+fairy("ana", "edit 1 --redact --goal y --yes", 2,
       "--redact needs your name")
-fairy("ana", "mission_edit 1 --yes", 2, "Say what to change")
-fairy("ana", "mission_delete --all", 1, "needs an interactive terminal")
+fairy("ana", "edit 1 --yes", 2, "Say what to change")
+fairy("ana", "delete --all", 1, "needs an interactive terminal")
 
 step("wrong values: recordings and folders")
 fairy("ana", "adopt /nonexistent", 1, "no folder at /nonexistent")

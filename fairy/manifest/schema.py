@@ -340,7 +340,7 @@ class SoftwareBuild(_Model):
 class EditedValue(_Model):
     before: str | None = None
     after: str | None = None
-    # The value(s) were removed by a redaction (`mission_edit --redact`):
+    # The value(s) were removed by a redaction (`edit --redact`):
     # before/after are then None however the field read at the time.
     redacted: bool = False
 

@@ -85,12 +85,12 @@ For example, `docker_containers: null` means Docker wasn't reachable, while `[]`
 means no containers were running.
 
 Each `provenance.edits[]` entry is one change to the briefing made after saving
-with [`mission_edit`](commands.md#mission_edit): `at` (when), `account` (who ran
+with [`edit`](commands.md#edit): `at` (when), `account` (who ran
 it) and `changes`, mapping each changed field (`operator_name`, `goal`,
 `location_name`, `environment`, `notes`) to its `before` and `after` values.
 The record keeps the edited values; the history shows what they replaced.
 
-A redaction (`mission_edit --redact`) has `redacted: true` and `by` (the name
+A redaction (`edit --redact`) has `redacted: true` and `by` (the name
 of the person who did it; `account` is the one behind `sudo`). Its fields have
 no `before`, and earlier entries of the same fields are blanked: their
 `before` and `after` are `null` and `redacted` is `true`.
@@ -140,7 +140,7 @@ load it.
 
 | Entity | Type | Describes |
 | --- | --- | --- |
-| `./` | `Dataset` | The mission. `identifier` = mission ID, `name` = goal, `dateCreated`, `dateModified` (the last `mission_edit`, if any), `keywords`, `license` (from `owner.default_license`, if set), `publisher`, `author`, `contentLocation`. |
+| `./` | `Dataset` | The mission. `identifier` = mission ID, `name` = goal, `dateCreated`, `dateModified` (the last `edit`, if any), `keywords`, `license` (from `owner.default_license`, if set), `publisher`, `author`, `contentLocation`. |
 | `#mission` | `CreateAction` | The run itself. `agent` (operator), `location`, `startTime`/`endTime` from the recordings, `instrument` (robot and software), `result` = `./`. |
 | `#operator` | `Person` | The operator. |
 | `#organization` | `Organization` | The robot's owner. |

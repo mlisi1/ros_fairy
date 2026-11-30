@@ -319,7 +319,7 @@ def compact() -> None:
 
 def forget_export(mission_id: str) -> dict[str, Any] | None:
     """Drop the export record of ``mission_id`` (its bundle no longer
-    matches the archive, e.g. after mission_edit), so `export --all` exports
+    matches the archive, e.g. after `edit`), so `export --all` exports
     it again. Returns the record it had, or None."""
     if not paths.index_db_path().is_file():
         return None

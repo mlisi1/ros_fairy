@@ -1,4 +1,4 @@
-"""mission_delete decides on sudo before deleting any part of a mission."""
+"""delete decides on sudo before deleting any part of a mission."""
 
 import os
 from unittest import mock
@@ -6,7 +6,7 @@ from unittest import mock
 import pytest
 
 from fairy.archive import index
-from fairy.subcommands import mission_delete
+from fairy.subcommands import delete as delete_verb
 from tests.unit.test_subcommands import _delete, _saved
 
 pytestmark = pytest.mark.skipif(os.geteuid() == 0,
@@ -29,7 +29,7 @@ def test_declining_sudo_leaves_the_mission_whole(fairy_dirs):
     locked = _lock_part_of(crate)
     before = sorted(p.relative_to(crate) for p in crate.rglob("*"))
     try:
-        with mock.patch.object(mission_delete.shutil, "rmtree") as rmtree:
+        with mock.patch.object(delete_verb.shutil, "rmtree") as rmtree:
             rc, out, calls, _ = _delete({"mission_id": mission_id},
                                         confirm=(True, False))
         rmtree.assert_not_called()
@@ -47,7 +47,7 @@ def test_accepting_sudo_deletes_it_all(fairy_dirs):
                                    "2026-06-10T09:00:00+00:00").items()
     locked = _lock_part_of(crate)
     locked.chmod(0o755)  # the simulated `sudo rm -rf` is this account
-    with mock.patch.object(mission_delete, "_can_remove", return_value=False):
+    with mock.patch.object(delete_verb, "_can_remove", return_value=False):
         rc, out, calls, _ = _delete({"mission_id": mission_id},
                                     confirm=(True, True))
     assert rc == 0, out
@@ -60,9 +60,9 @@ def test_can_remove_sees_the_whole_tree(fairy_dirs, tmp_path):
     crate = tmp_path / "crate"
     (crate / "a" / "b").mkdir(parents=True)
     (crate / "a" / "b" / "f").write_text("x")
-    assert mission_delete._can_remove(crate)
+    assert delete_verb._can_remove(crate)
     (crate / "a" / "b").chmod(0o555)
     try:
-        assert not mission_delete._can_remove(crate)
+        assert not delete_verb._can_remove(crate)
     finally:
         (crate / "a" / "b").chmod(0o755)

@@ -283,13 +283,13 @@ It says which number the recording got (`Adopted run1 as #4`); `ros2 fairy drop
 `mission_close` then copies it into the archive and leaves the original
 untouched.
 
-### A mistake in a saved mission's briefing: `mission_edit`
+### A mistake in a saved mission's briefing: `edit`
 
 A typo in the place name, a goal worded better, notes added afterwards:
 
 ```bash
-ros2 fairy mission_edit 1                       # asks again, saved answers as defaults
-ros2 fairy mission_edit 1 --location "North pier" --notes "gusty after 11:00"
+ros2 fairy edit 1                       # asks again, saved answers as defaults
+ros2 fairy edit 1 --location "North pier" --notes "gusty after 11:00"
 ```
 
 It keeps the archive consistent (record, README, RO-Crate, checksums) and
@@ -300,7 +300,7 @@ exported the mission, export it again: the message gives the command.
 The old values stay in that history. If they shouldn't be kept at all (a
 phone number typed into the notes, say), an engineer can remove them with
 `--redact --by "Their Name"`, which needs their sudo password; see
-[`mission_edit`](commands.md#mission_edit).
+[`edit`](commands.md#edit).
 
 ### Unplayable recordings: `repair`
 
@@ -319,11 +319,11 @@ fine for looking at the data, not for timing-sensitive processing. A recording
 compressed as a whole file (`.mcap.zstd`, `.db3.zstd`) can't be repaired.
 `--duration` sets the playback length.
 
-### Deleting saved missions: `mission_delete`
+### Deleting saved missions: `delete`
 
 ```bash
-ros2 fairy mission_delete m-20261002-082109-1a2b m-20261002-093015-7c3d
-ros2 fairy mission_delete --today     # several missions: asks for your sudo password
+ros2 fairy delete m-20261002-082109-1a2b m-20261002-093015-7c3d
+ros2 fairy delete --today     # several missions: asks for your sudo password
 ```
 
 Deletes for good. It only accepts exact mission IDs (never a number, so a typo
@@ -364,7 +364,7 @@ source of truth; the list is only a cache.
 | start / record / finish | `mission_start` · `mission_record` · `mission_close` |
 | give up on this mission | `ros2 fairy mission_abort` |
 | take one recording out of it | `ros2 fairy drop <#>` |
-| fix a saved mission's briefing | `ros2 fairy mission_edit <n>` |
+| fix a saved mission's briefing | `ros2 fairy edit <n>` |
 | attach a bag recorded elsewhere | `ros2 fairy adopt <folder>` |
 | find a mission | `ros2 fairy list` |
 | see the oldest missions | `ros2 fairy list --reverse` |

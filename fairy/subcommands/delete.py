@@ -1,4 +1,4 @@
-"""ros2 fairy mission_delete — permanently remove saved missions.
+"""ros2 fairy delete (formerly mission_delete) — permanently remove saved missions.
 
 Missions by ID (one or several), every mission (``--all``), today's
 (``--today``) or yesterday's (``--yesterday``). Every
@@ -25,7 +25,12 @@ from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
 from fairy.archive import index
-from fairy.subcommands import VerbExtension, _configure_logging, guarded_main
+from fairy.subcommands import (
+    VerbExtension,
+    _configure_logging,
+    guarded_main,
+    renamed,
+)
 from fairy.ui.review import human_size
 from fairy.utils import paths
 
@@ -205,7 +210,7 @@ def run(args, console: Console | None = None) -> int:
             console.print("There are no saved missions.")
         return 0
     if not sys.stdin.isatty():
-        console.print("[red]mission_delete needs an interactive terminal: "
+        console.print("[red]delete needs an interactive terminal: "
                       "you have to type a confirmation phrase.[/red]")
         return 1
 
@@ -275,7 +280,7 @@ def run(args, console: Console | None = None) -> int:
     return 1 if failed or stale else 0
 
 
-class MissionDeleteVerb(VerbExtension):
+class DeleteVerb(VerbExtension):
     """Permanently delete saved missions (asks, then asks you to type a phrase)."""
 
     def add_arguments(self, parser, cli_name):
@@ -298,4 +303,12 @@ class MissionDeleteVerb(VerbExtension):
             help="verbose logging to stderr (for engineers)")
 
     def main(self, *, args):
+        return guarded_main(run, args)
+
+
+class MissionDeleteVerb(DeleteVerb):
+    """Old name of `delete` (until 1.0)."""
+
+    def main(self, *, args):
+        renamed("mission_delete", "delete")
         return guarded_main(run, args)

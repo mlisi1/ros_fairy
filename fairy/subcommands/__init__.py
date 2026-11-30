@@ -86,6 +86,13 @@ def _line_editing() -> None:
             pass
 
 
+def renamed(old: str, new: str) -> None:
+    """A verb run by its old name: say the new one, on stderr (stdout may
+    carry --json), and carry on."""
+    print(f"Note: `ros2 fairy {old}` is now `ros2 fairy {new}`; the old "
+          "name goes away in 1.0.", file=sys.stderr)
+
+
 def guarded_main(run, args) -> int:
     """The verb boundary: nothing past here may show an operator a traceback.
 

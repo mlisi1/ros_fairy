@@ -114,10 +114,11 @@ setup(
             "mission_abort = fairy.subcommands.mission_abort:"
             "MissionAbortVerb",
             "drop = fairy.subcommands.drop:DropVerb",
-            "mission_edit = fairy.subcommands.mission_edit:"
-            "MissionEditVerb",
-            "mission_delete = fairy.subcommands.mission_delete:"
-            "MissionDeleteVerb",
+            "edit = fairy.subcommands.edit:EditVerb",
+            "delete = fairy.subcommands.delete:DeleteVerb",
+            # The old names, until 1.0.
+            "mission_edit = fairy.subcommands.edit:MissionEditVerb",
+            "mission_delete = fairy.subcommands.delete:MissionDeleteVerb",
             "mission_status = fairy.subcommands.mission_status:"
             "MissionStatusVerb",
             "list = fairy.subcommands.list_missions:ListVerb",

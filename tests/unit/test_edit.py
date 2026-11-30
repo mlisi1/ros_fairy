@@ -1,4 +1,4 @@
-"""mission_edit: change a saved mission's briefing, crate kept consistent."""
+"""edit: change a saved mission's briefing, crate kept consistent."""
 
 import argparse
 import io
@@ -13,7 +13,8 @@ from fairy import SCHEMA_VERSION
 from fairy.archive import assembler, edit, index
 from fairy.manifest import builder
 from fairy.manifest.schema import HealthWarning
-from fairy.subcommands import mission_edit, verify
+from fairy.subcommands import edit as edit_verb
+from fairy.subcommands import verify
 from fairy.utils import fsio
 from tests.unit.test_archive import _spool
 
@@ -181,11 +182,11 @@ def _run(crate, tty=False, answers=None, **options):
     console = Console(file=io.StringIO(), width=200)
     args = SimpleNamespace(mission=str(crate), yes=True, **options)
     feed = iter(answers or [])
-    with mock.patch.object(mission_edit.sys.stdin, "isatty",
+    with mock.patch.object(edit_verb.sys.stdin, "isatty",
                            return_value=tty), \
-            mock.patch.object(mission_edit.Prompt, "ask",
+            mock.patch.object(edit_verb.Prompt, "ask",
                               side_effect=lambda *a, **k: next(feed)):
-        code = mission_edit.run(args, console=console)
+        code = edit_verb.run(args, console=console)
     return code, " ".join(console.file.getvalue().split())
 
 
@@ -239,7 +240,7 @@ def test_verb_refuses_a_changed_archive(crate):
 def test_verb_takes_a_mission_id(crate):
     mission_id = edit.load(crate).identity.mission_id
     console = Console(file=io.StringIO(), width=200)
-    assert mission_edit.run(SimpleNamespace(mission=mission_id, yes=True,
+    assert edit_verb.run(SimpleNamespace(mission=mission_id, yes=True,
                                             notes="by id"),
                             console=console) == 0
     assert edit.load(crate).intent.notes == "by id"
@@ -297,13 +298,13 @@ def test_verb_redact_goes_through_sudo(crate):
     console = Console(file=io.StringIO(), width=200)
     args = SimpleNamespace(mission=str(crate), notes="x", redact=True,
                            by="Ana Admin", yes=True)
-    with mock.patch.object(mission_edit.os, "geteuid", return_value=1000), \
-            mock.patch.object(mission_edit.shutil, "which",
+    with mock.patch.object(edit_verb.os, "geteuid", return_value=1000), \
+            mock.patch.object(edit_verb.shutil, "which",
                               return_value="/usr/bin/sudo"), \
-            mock.patch.object(mission_edit.subprocess, "run",
+            mock.patch.object(edit_verb.subprocess, "run",
                               return_value=SimpleNamespace(returncode=0)
                               ) as run:
-        assert mission_edit.run(args, console=console) == 0
+        assert edit_verb.run(args, console=console) == 0
     command = run.call_args.args[0]
     assert command[0] == "/usr/bin/sudo"
     assert "--by=Ana Admin" in command
@@ -318,17 +319,17 @@ def test_verb_redact_passes_values_that_look_like_options(crate):
     console = Console(file=io.StringIO(), width=200)
     args = SimpleNamespace(mission=str(crate), notes="-20C at dawn",
                            environment="", redact=True, by="-Ana", yes=True)
-    with mock.patch.object(mission_edit.os, "geteuid", return_value=1000), \
-            mock.patch.object(mission_edit.shutil, "which",
+    with mock.patch.object(edit_verb.os, "geteuid", return_value=1000), \
+            mock.patch.object(edit_verb.shutil, "which",
                               return_value="/usr/bin/sudo"), \
-            mock.patch.object(mission_edit.subprocess, "run",
+            mock.patch.object(edit_verb.subprocess, "run",
                               return_value=SimpleNamespace(returncode=0)
                               ) as run:
-        assert mission_edit.run(args, console=console) == 0
+        assert edit_verb.run(args, console=console) == 0
     command = run.call_args.args[0]
-    child = command[command.index("fairy.subcommands.mission_edit") + 1:]
+    child = command[command.index("fairy.subcommands.edit") + 1:]
     parser = argparse.ArgumentParser()
-    mission_edit._add_arguments(parser)
+    edit_verb._add_arguments(parser)
     parsed = parser.parse_args(child)
     assert parsed.notes == "-20C at dawn"
     assert parsed.by == "-Ana"
@@ -336,10 +337,10 @@ def test_verb_redact_passes_values_that_look_like_options(crate):
 
 
 def test_verb_redact_asks_for_the_name(crate):
-    with mock.patch.object(mission_edit.os, "geteuid", return_value=1000), \
-            mock.patch.object(mission_edit.shutil, "which",
+    with mock.patch.object(edit_verb.os, "geteuid", return_value=1000), \
+            mock.patch.object(edit_verb.shutil, "which",
                               return_value="/usr/bin/sudo"), \
-            mock.patch.object(mission_edit.subprocess, "run",
+            mock.patch.object(edit_verb.subprocess, "run",
                               return_value=SimpleNamespace(returncode=0)
                               ) as run:
         code, out = _run(crate, tty=True, answers=["", "Ana Admin"],

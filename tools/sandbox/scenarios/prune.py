@@ -2,7 +2,7 @@
 was exported, even after the bundle was deleted (it's usually uploaded
 elsewhere); several missions in one go; the name is asked; the deletion
 goes through sudo and its log; the mission still verifies, and `list`,
-`export` and `repair` know it was pruned. Then `mission_delete` with
+`export` and `repair` know it was pruned. Then `delete` with
 several IDs."""
 
 import json
@@ -125,11 +125,11 @@ expect(result.returncode == 1 and "pruned" in result.stdout,
 code, data = prune(f"{kept} --by 'Ana Rossi'")
 expect(code == 0 and data.get("pruned") == 0, "pruning again does nothing")
 
-step("mission_delete with two IDs")
-status = interact("ana", f"ros2 fairy mission_delete {second} {never}",
+step("delete with two IDs")
+status = interact("ana", f"ros2 fairy delete {second} {never}",
                   {r"Delete these 2 missions": "y",
                    r"to confirm": "I understand: flames and fire"})
-expect(status == 0, f"mission_delete exited {status}")
+expect(status == 0, f"delete exited {status}")
 left = [m["mission_id"] for m in json.loads(
     sh("ana", "ros2 fairy list --all --json", quiet=True).stdout)["missions"]]
 expect(second not in left and never not in left and kept in left,

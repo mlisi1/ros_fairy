@@ -43,3 +43,8 @@ If you use ROS F.A.I.R.y in your research, please cite it: the repository's
 "Cite this repository" button (from
 [`CITATION.cff`](https://github.com/mlisi1/ros_fairy/blob/main/CITATION.cff))
 gives the reference in APA and BibTeX.
+
+## Talks
+
+- *ROS-FAIRy: a dashcam for F.A.I.R. robot mission data.* ROSCon Italy,
+  Bologna, 3 November 2026.

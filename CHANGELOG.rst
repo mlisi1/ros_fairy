@@ -4,6 +4,13 @@ Changelog for package fairy
 
 Unreleased
 ----------
+* The README and the docs' home page list the ROSCon Italy talk
+  (Bologna, 3 November 2026).
+* ``mission_edit`` and ``mission_delete`` are now ``edit`` and ``delete``:
+  the ``mission_`` prefix is kept for the mission in progress (start,
+  record, status, close, abort), and the commands for saved missions have
+  none, like ``list`` and ``export``. The old names still work until 1.0,
+  with a note.
 * Exported missions can go to cloud storage, through rclone (S3, Google
   Drive, OneDrive, Nextcloud, SFTP, ...; set up once with ``rclone
   config``, so fairy holds no credentials). ``export --upload`` copies each
@@ -44,10 +51,10 @@ Unreleased
   scrolling up to find them).
 * A batch ``export`` refuses an ``-o`` that names a bundle file
   (``-o all.zip``) instead of making a folder with that name.
-* ``mission_delete --yesterday`` deletes every mission recorded yesterday,
-  like ``--today``, and ``mission_delete`` takes several mission IDs; if
+* ``delete --yesterday`` deletes every mission recorded yesterday,
+  like ``--today``, and ``delete`` takes several mission IDs; if
   one isn't found, nothing is deleted.
-* ``mission_delete``'s batch forms no longer ask a sudoer with a
+* ``delete``'s batch forms no longer ask a sudoer with a
   password-less rule for a password before deleting (``sudo true`` instead
   of ``sudo -v``, as ``prune`` does).
 

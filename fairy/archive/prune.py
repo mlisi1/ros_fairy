@@ -72,7 +72,7 @@ def plan(crate: Path, export: dict | None) -> Plan:
     if edit.interrupted(crate):
         result.problems.append(
             "an edit of its briefing was interrupted: run `ros2 fairy "
-            "mission_edit` on it to finish or undo it first")
+            "edit` on it to finish or undo it first")
         return result
     try:
         record = edit.load(crate)
