@@ -231,3 +231,32 @@ It was most likely recorded with an unsynchronised clock. Run
 `ros2 fairy repair <mission>`, which writes playable copies to
 `./<name>_repaired/` and leaves the originals alone. It works on MCAP and
 sqlite3 recordings, but not on ones compressed as whole files.
+
+## Exporting and uploading
+
+**"rclone isn't installed" or "rclone has no remote called …".**
+Uploads go through rclone, set up per account. Run
+`ros2 fairy setup --upload-to REMOTE:folder` without `sudo`, as the account
+that exports: it offers to install rclone and to run `rclone config` for the
+remote ([how](commands.md#upload)). `doctor` warns when the saved
+destination's remote is unknown to the account running it.
+
+**An upload fails with a login or token error.**
+rclone's sign-in to the storage expired (OneDrive, Google Drive and Dropbox
+expire one left unused for months). Run `rclone config reconnect REMOTE:` as
+the account that exports, then `ros2 fairy upload --all` to send what is
+waiting. A work or university Microsoft account may show "Need admin
+approval" when signing in: the organisation's IT has to allow rclone.
+
+**An upload was interrupted (Ctrl-C, network down).**
+Nothing is lost: the local bundle is kept (even with `--delete-local`) and
+the upload isn't recorded. `ros2 fairy upload --all` uploads it again.
+
+**Missions uploaded by hand still show ✓, not ✓↑, in `list`.**
+fairy only knows about its own uploads. Record the others with
+`ros2 fairy upload <n>… --mark-only --to "where"`
+([more](commands.md#missions-uploaded-some-other-way)).
+
+**`prune` refuses a mission: "it was never exported".**
+Export it first; an [`edit`](commands.md#edit) after the export also means
+exporting again, since the bundle no longer matches the mission.

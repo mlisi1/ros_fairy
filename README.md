@@ -83,6 +83,8 @@ ros2 fairy list --search "north pier"   # find missions by words, operator, plac
 ros2 fairy diff 2 1                     # what changed between two missions
 ros2 fairy export 1 --compress          # one file to share, with its sha256
 ros2 fairy verify mission.zip           # the recipient checks it, without unpacking
+ros2 fairy export --today --upload      # copy them to cloud storage, with rclone
+ros2 fairy prune --older-than 30        # free disk space once missions are exported
 ```
 
 ## Install
