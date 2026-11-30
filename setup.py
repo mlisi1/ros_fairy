@@ -54,7 +54,7 @@ class BuildPyWithBuildInfo(build_py):
 
 setup(
     name=package_name,
-    version="0.1.0",
+    version="0.2.0",
     packages=find_packages(exclude=["tests", "tests.*"]),
     python_requires=">=3.10",
     package_data={

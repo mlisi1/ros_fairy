@@ -1,6 +1,6 @@
 """ros-fairy: FAIR-compliant mission data capture for ROS 2 field robots."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # Record format, "MAJOR.MINOR". A minor bump only adds fields: an older
 # ros-fairy still reads the record (setting the new fields aside). A major

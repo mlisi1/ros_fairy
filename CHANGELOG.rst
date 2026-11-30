@@ -2,61 +2,86 @@
 Changelog for package fairy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Unreleased
-----------
+0.2.0 (2026-11-30)
+------------------
+After the mission: free the robot's disk once missions are exported, send
+them to cloud storage, and update an install in place. Still for ROS 2
+Jazzy on Ubuntu 24.04; the command line and the record format may still
+change before 1.0.
+
+**New**
+
+* ``prune`` frees disk space: it deletes the recordings' data files of
+  missions already exported, keeping everything else (the record, README,
+  RO-Crate and each recording's ``metadata.yaml`` and checksums). The
+  export record is enough; the bundle isn't looked for, since it's usually
+  uploaded elsewhere and deleted. The operator's name is asked and
+  recorded in the mission with the export it relied on
+  (``provenance.bags_pruned``); the files are deleted through ``sudo``.
+  ``list`` marks pruned missions (``--pruned``, ``--not-pruned``),
+  ``verify`` accepts them, ``export`` and ``repair`` refuse them.
+* Uploads to cloud storage, through rclone (S3, Google Drive, OneDrive,
+  Nextcloud, SFTP, ...; fairy holds no credentials):
+
+  * ``ros2 fairy setup --upload-to REMOTE:folder`` saves the destination;
+    in a terminal it offers to install rclone and to run ``rclone config``
+    for a remote it doesn't know yet. ``doctor`` checks the remote.
+  * ``export --upload`` (or ``--upload-to DEST``) copies each bundle and
+    its ``.sha256`` as soon as it's written; ``upload`` sends bundles
+    exported before (``--all``: those not uploaded yet).
+  * ``--delete-local`` deletes the local bundle once rclone has compared
+    the two copies.
+  * ``upload --mark-only`` records missions uploaded some other way (by
+    hand), copying and checking nothing.
+  * ``list`` shows ✓↑ under Exp for uploaded missions and filters them
+    (``--uploaded``, ``--not-uploaded``); ``prune`` records where the
+    bundle went.
+
+* ``./update.sh`` updates a checkout and its install: on ``main`` to the
+  newest release, on another branch (e.g. ``devel``) to its newest commit.
+  It shows what changes and asks, refuses uncommitted changes, reinstalls,
+  restarts the watchdog and runs ``doctor``; while a recording is being
+  captured, it waits.
+* ``export`` takes several missions (``export 3 2 1 -o /media/usb/``), in
+  the order given, and ``--yesterday`` like ``--today``.
+* ``delete`` takes several mission IDs, and ``--yesterday`` like
+  ``--today``. If one ID isn't found, nothing is deleted.
+* ``list --reverse`` shows the oldest missions instead of the latest, the
+  oldest last, right above the prompt.
+
+**Changed**
+
+* ``mission_edit`` and ``mission_delete`` are now ``edit`` and ``delete``.
+  The ``mission_`` prefix is kept for the mission in progress (start,
+  record, status, close, abort); commands on saved missions have none,
+  like ``list`` and ``export``. The old names still work, with a note,
+  until 1.0.
+
+**Fixed**
+
+* A batch ``export`` with an ``-o`` naming a bundle file (``-o all.zip``)
+  made a folder with that name; it's now refused.
+* ``delete``'s batch forms asked a sudoer with a password-less rule for a
+  password anyway (``sudo -v``); they now use ``sudo true``, as ``prune``
+  does.
+
+**Documentation**
+
+* The ``upload`` command, uploads in the operator guide and getting
+  started, a troubleshooting section on exporting and uploading, and a new
+  screenshot of an upload.
 * The README and the docs' home page list the ROSCon Italy talk
   (Bologna, 3 November 2026).
-* ``mission_edit`` and ``mission_delete`` are now ``edit`` and ``delete``:
-  the ``mission_`` prefix is kept for the mission in progress (start,
-  record, status, close, abort), and the commands for saved missions have
-  none, like ``list`` and ``export``. The old names still work until 1.0,
-  with a note.
-* Exported missions can go to cloud storage, through rclone (S3, Google
-  Drive, OneDrive, Nextcloud, SFTP, ...; set up once with ``rclone
-  config``, so fairy holds no credentials). ``export --upload`` copies each
-  bundle and its ``.sha256`` as soon as it's written; ``upload`` copies
-  bundles exported before (``upload --all``: those not uploaded yet).
-  ``--delete-local`` deletes the local bundle once rclone has compared the
-  copies. The destination is saved with ``setup --upload-to`` (new
-  ``export.upload_to`` in ``robot_identity.yaml``) or given each time;
-  in a terminal, ``setup --upload-to`` offers to install rclone and to run
-  ``rclone config`` for a remote it doesn't know yet.
-  The index records where each bundle went (DB version 6), ``prune``
-  records it in the mission (``bags_pruned.uploaded_to``), and ``doctor``
-  checks that rclone knows the remote. ``upload --mark-only`` records
-  missions uploaded some other way (by hand), copying and checking
-  nothing. ``list`` shows ✓↑ under Exp for uploaded missions and filters
-  them (``--uploaded``, ``--not-uploaded``).
-* ``export`` takes several missions at once (``export 3 2 1 -o
-  /media/usb/``), in the order given; if one can't be found, nothing is
-  exported.
-* ``export --yesterday`` exports every mission recorded yesterday, like
-  ``--today``.
-* ``prune`` frees disk space: it deletes the recordings' data files of
-  missions already exported, keeping everything else (each recording's
-  ``metadata.yaml`` included). The bundle isn't looked for, since it's
-  usually uploaded elsewhere and deleted: the export record is enough. The
-  operator's name is always asked and recorded, with the export, in the
-  new ``provenance.bags_pruned`` (record format 1.4); the files are
-  deleted through ``sudo``. ``list`` marks pruned missions and filters
-  them (``--pruned``, ``--not-pruned``); ``verify`` accepts them;
-  ``export`` and ``repair`` refuse them.
-* ``./update.sh`` updates a checkout and its install: a checkout on
-  ``main`` moves to the newest release tag, one on another branch (e.g.
-  ``devel``) to its newest commit. It shows what changes and asks, refuses
-  uncommitted changes, reinstalls, restarts the watchdog and runs
-  ``doctor``; while a recording is being captured, it waits.
-* ``list --reverse`` shows the oldest missions instead of the latest, the
-  oldest at the bottom, right above the prompt (with ``--all``, no
-  scrolling up to find them).
-* A batch ``export`` refuses an ``-o`` that names a bundle file
-  (``-o all.zip``) instead of making a folder with that name.
-* ``delete --yesterday`` deletes every mission recorded yesterday,
-  like ``--today``, and ``delete`` takes several mission IDs; if
-  one isn't found, nothing is deleted.
-* ``delete``'s batch forms no longer ask a sudoer with a
-  password-less rule for a password before deleting (``sudo true`` instead
-  of ``sudo -v``, as ``prune`` does).
+
+**Upgrading**
+
+* ``./update.sh`` from a checkout on ``main`` moves it to 0.2.0 (from
+  0.1.0, which has no ``update.sh``: ``git pull`` and ``./install.sh``
+  once).
+* The mission index updates itself (database version 6) the first time
+  a command uses it.
+* Missions saved or pruned by 0.2.0 use record format 1.4, which only
+  adds fields: 0.1.0 still reads them, setting the new ones aside.
 
 0.1.0 (2026-10-20)
 ------------------
